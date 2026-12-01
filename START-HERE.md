@@ -83,7 +83,7 @@ Read `build-your-own/HOW-IT-WORKS.md` first. It explains the 5 ideas behind ever
 
 ```
 fullstackmodiji-claude-agents/
-  Claude-Agent-Panels-Guide.pdf  ← the same guide as a PDF
+  setup/Claude-Agent-Panels-Guide.pdf  ← the same guide as a PDF (moved into setup/)
   START-HERE.md            ← this file
   prompts/                 ← Way 2: copy-paste prompts for all 14 agents
   apps/                    ← Way 3: ready single-file pages (hiring, roast, gap)

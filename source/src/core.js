@@ -38,51 +38,65 @@ const Core = (() => {
     return `\n\nLANGUAGE: Write in simple, direct English that an Indian college student understands on the first read.`;
   }
 
-  /* ---------------- Google Gemini (free API key; used when the page is NOT on claude.ai) ----------------
-     The key lives only in this browser's localStorage and is sent only to generativelanguage.googleapis.com. */
-  const GEM_KEY = "panel-gemini-key", GEM_MODEL = "panel-gemini-model";
-  const GEM_DEFAULT = "gemini-flash-latest", GEM_FAST = "gemini-flash-lite-latest";
+  /* ---------------- Your own AI provider key (used when the page is NOT on claude.ai) ----------------
+     Keys live only in this browser's localStorage and are sent only to the provider you pick. */
+  const PROVIDERS = {
+    openrouter: { name: "OpenRouter", kind: "openai", base: "https://openrouter.ai/api/v1", model: "openrouter/free",
+      keyUrl: "https://openrouter.ai/keys", hint: "“openrouter/free” picks a free model for you. Any model ending in “:free” costs nothing; others use your OpenRouter credits." },
+    gemini: { name: "Google Gemini", kind: "gemini", model: "gemini-flash-latest", fast: "gemini-flash-lite-latest",
+      keyUrl: "https://aistudio.google.com/apikey", hint: "Free tier, no card needed. Daily limits apply." },
+    anthropic: { name: "Anthropic (Claude API)", kind: "anthropic", model: "claude-opus-5-5",
+      keyUrl: "https://console.anthropic.com/settings/keys", hint: "Pay per use from your Anthropic Console balance. Separate from any claude.ai plan." },
+    openai: { name: "OpenAI", kind: "openai", base: "https://api.openai.com/v1", model: "",
+      keyUrl: "https://platform.openai.com/api-keys", hint: "Pay per use. Pick a model after pasting your key." },
+    groq: { name: "Groq", kind: "openai", base: "https://api.groq.com/openai/v1", model: "",
+      keyUrl: "https://console.groq.com/keys", hint: "Free tier with rate limits. Pick a model after pasting your key." },
+    custom: { name: "Other (OpenAI-compatible)", kind: "openai", base: "", model: "", keyUrl: "",
+      hint: "Any service with an OpenAI-style /chat/completions endpoint: Together, Mistral, DeepSeek, Fireworks, a local LM Studio or Ollama server…" },
+  };
   const store = {
     get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
     set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
   };
-  const gemini = { key: () => store.get(GEM_KEY).trim(), model: () => store.get(GEM_MODEL).trim() || GEM_DEFAULT };
+  const cfg = {
+    provider() { const p = store.get("panel-ai-provider"); return PROVIDERS[p] ? p : store.get("panel-gemini-key") ? "gemini" : "openrouter"; },
+    key(p) { return (store.get("panel-ai-key-" + p) || (p === "gemini" ? store.get("panel-gemini-key") : "")).trim(); },
+    model(p) { return (store.get("panel-ai-model-" + p) || PROVIDERS[p].model).trim(); },
+    base() { return store.get("panel-ai-base-custom").trim().replace(/\/+$/, ""); },
+    ready() { const p = cfg.provider(); return !!cfg.model(p) && (p === "custom" ? !!cfg.base() : !!cfg.key(p)); },
+  };
+  const providerName = () => PROVIDERS[cfg.provider()].name;
 
-  async function geminiAsk(prompt, { onText, json, signal }) {
-    const key = gemini.key();
-    if (!key) throw { code: "no_key" };
-    let model = gemini.model();
-    if (settings.fast && model === GEM_DEFAULT) model = GEM_FAST;
-    const stream = !!onText && !json;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:` +
-      (stream ? "streamGenerateContent?alt=sse" : "generateContent");
-    const body = { contents: [{ role: "user", parts: [{ text: String(prompt) }] }] };
-    if (json) body.generationConfig = { responseMimeType: "application/json" };
+  /* Strip <think>…</think> that some open models put inside their answer. */
+  const clean = (t) => String(t || "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s+/, "");
+  function parseJSON(text) {
+    const t = clean(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    try { return JSON.parse(t); } catch (e) {}
+    const a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf("]"), t.lastIndexOf("}"));
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+    throw { code: "invalid_json" };
+  }
+  function errMsg(j) {
+    const e = Array.isArray(j) ? j[0] && j[0].error : j && j.error;
+    if (!e) return "";
+    if (typeof e === "string") return e;
+    return e.message || (e.metadata && e.metadata.raw) || "";
+  }
+  async function post(url, headers, body, signal) {
     let res;
-    try {
-      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body), signal });
-    } catch (e) {
-      throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
-    }
-    if (!res.ok) {
-      let msg = "";
-      try { const j = await res.json(); msg = (j && j.error && j.error.message) || ""; } catch (e) {}
-      if (res.status === 429) throw { code: "rate_limited", reason: "gemini_quota", message: msg };
-      if (res.status === 401 || res.status === 403 || (res.status === 400 && /api.?key/i.test(msg))) throw { code: "bad_key", message: msg };
-      if (res.status === 404) throw { code: "bad_model", message: msg };
-      throw { code: "gemini_error", message: msg || `HTTP ${res.status}` };
-    }
-    const partsText = (o) => ((o && o.candidates && o.candidates[0] && o.candidates[0].content && o.candidates[0].content.parts) || [])
-      .filter((p) => !p.thought).map((p) => p.text || "").join("");
-    const checkBlocked = (o) => { if (o && o.promptFeedback && o.promptFeedback.blockReason) throw { code: "refused" }; };
-    if (!stream) {
-      const o = await res.json();
-      checkBlocked(o);
-      const text = partsText(o);
-      if (!json) return { text, truncated: false };
-      try { return JSON.parse(text.trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "")); }
-      catch (e) { throw { code: "invalid_json" }; }
-    }
+    try { res = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers), body: JSON.stringify(body), signal }); }
+    catch (e) { throw { code: e && e.name === "AbortError" ? "cancelled" : "network" }; }
+    if (res.ok) return res;
+    let msg = ""; try { msg = errMsg(await res.json()); } catch (e) {}
+    const s = res.status;
+    if (s === 429) throw { code: "rate_limited", reason: "provider_quota", message: msg };
+    if (s === 402) throw { code: "no_credits", message: msg };
+    if (s === 401 || s === 403 || (s === 400 && /api.?key|auth/i.test(msg))) throw { code: "bad_key", message: msg };
+    if (s === 404 || (s === 400 && /model/i.test(msg))) throw { code: "bad_model", message: msg };
+    throw { code: "provider_error", message: msg || `HTTP ${s}` };
+  }
+  /* Read a server-sent-events stream; pick(obj) returns the new text in each event. */
+  async function readSSE(res, onText, pick) {
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "", text = "";
     try {
@@ -94,29 +108,116 @@ const Core = (() => {
         while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!line.startsWith("data:")) continue;
-          let o; try { o = JSON.parse(line.slice(5)); } catch (e) { continue; }
-          checkBlocked(o);
-          const delta = partsText(o);
-          if (delta) { text += delta; onText({ text, delta }); }
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          let o; try { o = JSON.parse(data); } catch (e) { continue; }
+          const d = pick(o);
+          if (d) { text += d; onText({ text: clean(text), delta: d }); }
         }
       }
     } catch (e) {
       if (e && e.code) throw e;
       throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
     }
-    return { text, truncated: false };
+    return clean(text);
+  }
+  const done = (text, json) => (json ? parseJSON(text) : { text: clean(text), truncated: false });
+
+  async function providerAsk(prompt, { onText, json, signal }) {
+    if (!cfg.ready()) throw { code: "no_key" };
+    const p = cfg.provider(), P = PROVIDERS[p], key = cfg.key(p);
+    let model = cfg.model(p);
+    const stream = !!onText && !json;
+    const text = String(prompt);
+
+    if (P.kind === "gemini") {
+      if (settings.fast && model === P.model) model = P.fast;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:` +
+        (stream ? "streamGenerateContent?alt=sse" : "generateContent");
+      const body = { contents: [{ role: "user", parts: [{ text }] }] };
+      if (json) body.generationConfig = { responseMimeType: "application/json" };
+      const res = await post(url, { "x-goog-api-key": key }, body, signal);
+      const pick = (o) => {
+        if (o && o.promptFeedback && o.promptFeedback.blockReason) throw { code: "refused" };
+        return ((o && o.candidates && o.candidates[0] && o.candidates[0].content && o.candidates[0].content.parts) || [])
+          .filter((x) => !x.thought).map((x) => x.text || "").join("");
+      };
+      if (stream) return { text: await readSSE(res, onText, pick), truncated: false };
+      return done(pick(await res.json()), json);
+    }
+
+    if (P.kind === "anthropic") {
+      const headers = { "x-api-key": key, "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" };
+      const body = { model, max_tokens: stream ? 64000 : 16000, messages: [{ role: "user", content: text }], stream };
+      const res = await post("https://api.anthropic.com/v1/messages", headers, body, signal);
+      if (stream) {
+        return { text: await readSSE(res, onText, (o) => {
+          if (o.type === "error") throw { code: "provider_error", message: (o.error && o.error.message) || "stream error" };
+          return o.type === "content_block_delta" && o.delta && o.delta.type === "text_delta" ? o.delta.text : "";
+        }), truncated: false };
+      }
+      const o = await res.json();
+      if (o.stop_reason === "refusal") throw { code: "refused" };
+      return done((o.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""), json);
+    }
+
+    /* OpenAI-compatible: OpenRouter, OpenAI, Groq, custom */
+    const base = p === "custom" ? cfg.base() : P.base;
+    const headers = {};
+    if (key) headers.Authorization = "Bearer " + key;
+    if (p === "openrouter") { headers["X-Title"] = "Agent Panels"; headers["HTTP-Referer"] = location.origin; }
+    const res = await post(base + "/chat/completions", headers, { model, messages: [{ role: "user", content: text }], stream }, signal);
+    if (stream) {
+      return { text: await readSSE(res, onText, (o) => {
+        if (o.error) throw { code: "provider_error", message: errMsg(o) || "stream error" };
+        const c = o.choices && o.choices[0];
+        return (c && c.delta && c.delta.content) || "";
+      }), truncated: false };
+    }
+    const o = await res.json();
+    if (o.error) throw { code: "provider_error", message: errMsg(o) };
+    return done((o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || "", json);
+  }
+
+  /* Model list for the picker. Returns [{id, label}] or [] when it can't be read. */
+  async function listModels(p, key, base) {
+    const P = PROVIDERS[p];
+    try {
+      if (P.kind === "gemini") {
+        if (!key) return [];
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+        const j = await r.json();
+        return (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+          .map((m) => ({ id: m.name.replace(/^models\//, ""), label: m.displayName || "" }));
+      }
+      if (P.kind === "anthropic") {
+        if (!key) return [];
+        const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": key, "anthropic-version": "2026-10-21", "anthropic-dangerous-direct-browser-access": "true" } });
+        const j = await r.json();
+        return (j.data || []).map((m) => ({ id: m.id, label: m.display_name || "" }));
+      }
+      const b = p === "custom" ? String(base || "").trim().replace(/\/+$/, "") : P.base;
+      if (!b || (p !== "openrouter" && p !== "custom" && !key)) return [];
+      const r = await fetch(b + "/models", { headers: key ? { Authorization: "Bearer " + key } : {} });
+      const j = await r.json();
+      const list = (j.data || []).map((m) => {
+        const free = m.pricing && String(m.pricing.prompt) === "0" && String(m.pricing.completion) === "0";
+        return { id: m.id, label: free ? "free" : (m.name || ""), free };
+      });
+      return list.sort((x, y) => (y.free === true) - (x.free === true));
+    } catch (e) { return []; }
   }
 
   const live = new Set();
   function stopAll() { for (const c of live) c.abort(); live.clear(); }
 
-  /* Claude (on claude.ai) when available, otherwise Google Gemini with the viewer's own free key. */
+  /* Claude (on claude.ai) when available, otherwise the viewer's own provider key (OpenRouter, Gemini, Anthropic, OpenAI, Groq, custom). */
   async function ask(prompt, { onText, json = false } = {}) {
     const s = await sampler();
     const ctl = new AbortController();
     live.add(ctl);
     try {
-      if (!s) return await geminiAsk(prompt, { onText, json, signal: ctl.signal });
+      if (!s) return await providerAsk(prompt, { onText, json, signal: ctl.signal });
       const opts = { signal: ctl.signal };
       if (onText) opts.onText = onText;
       if (settings.fast) opts.modelTier = "quick";
@@ -125,19 +226,20 @@ const Core = (() => {
   }
 
   const FATAL = new Set(["unavailable", "not_granted", "sampling_disabled", "not_declared", "capability_disabled",
-    "capability_removed", "rate_limited", "session_expired", "cancelled", "no_key", "bad_key", "bad_model"]);
+    "capability_removed", "rate_limited", "session_expired", "cancelled", "no_key", "bad_key", "bad_model", "no_credits"]);
   function errorCopy(e) {
     const code = e && e.code;
     switch (code) {
-      case "no_key": return "Add your free Google Gemini key first: press “Set up free Gemini key” above the Run button.";
-      case "bad_key": return "Google rejected that Gemini key. Press “Change key” and paste the key again from aistudio.google.com/apikey.";
-      case "bad_model": return "That Gemini model name wasn't found. Press “Change key” and clear the model box to use the default.";
-      case "gemini_error": return `Gemini returned an error: ${e.message || "unknown"}. Press Run again.`;
+      case "no_key": return "Add your AI key first: press “Add your AI key” above the Run button.";
+      case "bad_key": return `${providerName()} rejected that key${e.message ? ` (${e.message})` : ""}. Press “Change provider or key” and paste it again.`;
+      case "bad_model": return `${providerName()} doesn't offer that model${e.message ? ` (${e.message})` : ""}. Press “Change provider or key” and pick one from the Model list.`;
+      case "no_credits": return `Your ${providerName()} account has no credits for this model. Pick a free model (on OpenRouter: “openrouter/free” or one ending in “:free”) or add credits.`;
+      case "provider_error": return `${providerName()} returned an error: ${e.message || "unknown"}. Press Run again.`;
       case "unavailable": return "Open this page on claude.ai while signed in. The agents run on your own Claude account (the free plan works).";
       case "not_granted": return "This page wasn't allowed to use Claude. Reload the page and press Allow when Claude asks.";
       case "sampling_disabled": return "Claude isn't available on this account.";
-      case "rate_limited": return e.reason === "gemini_quota"
-        ? "You've hit Gemini's free limit for now. Wait a minute and press Run again; if it still fails, the daily free quota is used up until tomorrow."
+      case "rate_limited": return e.reason === "provider_quota"
+        ? `You've hit ${providerName()}'s rate limit. Wait a minute and press Run again; free models also have a daily cap.`
         : e.reason === "usage_limit"
         ? "You've reached your Claude usage limit for now. It resets after a few hours; try again then."
         : "Too many requests at once. Wait a minute, then press Run again.";
@@ -364,31 +466,77 @@ const Core = (() => {
       $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== t.dataset.tab));
     }));
   }
-  /* Engine chip + Gemini key sheet, added to the options row of every panel. */
+  /* Engine chip + "AI provider" sheet, added to the options row of every panel. */
   function engineSheet(onDone) {
-    const key = h("input", { type: "password", id: "gem-key", autocomplete: "off", spellcheck: "false", placeholder: "Paste your Gemini API key" });
-    key.value = gemini.key();
-    const model = h("input", { type: "text", id: "gem-model", spellcheck: "false", placeholder: GEM_DEFAULT });
-    model.value = store.get(GEM_MODEL);
-    const save = h("button", { class: "btn", type: "button", text: "Save key", style: "padding:10px 16px;font-size:15px" });
-    const remove = h("button", { class: "ghost", type: "button", text: "Remove key" });
+    let p = cfg.provider();
+    const sel = h("select", { id: "ai-provider" }, ...Object.entries(PROVIDERS).map(([id, P]) => h("option", { value: id, text: P.name })));
+    sel.value = p;
+    const getKey = h("a", { target: "_blank", rel: "noopener" });
+    const hint = h("p", { class: "hint" });
+    const baseLbl = h("label", { for: "ai-base", text: "API base URL (ends before /chat/completions)" });
+    const base = h("input", { type: "text", id: "ai-base", spellcheck: "false", placeholder: "https://api.example.com/v1" });
+    const key = h("input", { type: "password", id: "ai-key", autocomplete: "off", spellcheck: "false", placeholder: "Paste your API key" });
+    const dl = h("datalist", { id: "ai-models" });
+    const model = h("input", { type: "text", id: "ai-model", spellcheck: "false", list: "ai-models" });
+    const mstat = h("span", { class: "hint" });
+    const save = h("button", { class: "btn", type: "button", text: "Save", style: "padding:10px 16px;font-size:15px" });
+    const remove = h("button", { class: "ghost", type: "button", text: "Remove this key" });
     const cancel = h("button", { class: "ghost", type: "button", text: "Cancel" });
-    const link = h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener", text: "aistudio.google.com/apikey" });
-    const steps = h("ol", { class: "steps" },
-      h("li", {}, "Open ", link, " and sign in with your Google account."),
-      h("li", { text: "Press “Create API key” and copy it. The free tier needs no card." }),
-      h("li", { text: "Paste it below. It's saved only in this browser and sent only to Google's Gemini API." }));
+    let tok = 0;
+    const loadModels = async () => {
+      const t = ++tok;
+      mstat.textContent = "Loading models…";
+      const list = await listModels(p, key.value.trim(), base.value);
+      if (t !== tok) return;
+      dl.replaceChildren(...list.slice(0, 400).map((m) => h("option", { value: m.id, label: m.label })));
+      const free = list.filter((m) => m.free).length;
+      mstat.textContent = list.length ? `${list.length} models loaded${free ? ` (${free} free, listed first)` : ""}. Click the box to pick one, or type a name.`
+        : "Paste your key to load the model list, or type a model name.";
+    };
+    const fill = () => {
+      const P = PROVIDERS[p];
+      getKey.textContent = P.keyUrl ? `Get a key: ${P.keyUrl.replace(/^https:\/\//, "")}` : "";
+      if (P.keyUrl) getKey.href = P.keyUrl; else getKey.removeAttribute("href");
+      getKey.hidden = !P.keyUrl;
+      hint.textContent = P.hint;
+      baseLbl.hidden = base.hidden = p !== "custom";
+      base.value = p === "custom" ? cfg.base() : "";
+      key.value = cfg.key(p);
+      key.placeholder = p === "custom" ? "API key (leave empty if your server needs none)" : `Paste your ${P.name} API key`;
+      model.value = store.get("panel-ai-model-" + p);
+      model.placeholder = P.model || "Model name, e.g. pick from the list";
+      loadModels();
+    };
+    sel.onchange = () => { p = sel.value; fill(); };
+    key.addEventListener("change", loadModels);
+    base.addEventListener("change", loadModels);
     const ov = h("div", { class: "overlay" }, h("div", { class: "sheet" },
-      h("b", { text: "Run the agents free with Google Gemini" }), steps,
-      h("label", { for: "gem-key", text: "Gemini API key" }), key,
-      h("label", { for: "gem-model", text: "Model (optional; leave empty for the newest free Flash model)" }), model,
+      h("b", { text: "Run the agents with your own AI key" }),
+      h("p", { class: "hint", text: "The key is saved only in this browser and sent only to the provider you pick. All three panels on this site share it." }),
+      h("label", { for: "ai-provider", text: "Provider" }), sel, getKey, hint,
+      baseLbl, base,
+      h("label", { for: "ai-key", text: "API key" }), key,
+      h("label", { for: "ai-model", text: "Model" }), model, dl, mstat,
       h("div", { class: "row" }, save, remove, cancel)));
     const close = () => { ov.remove(); onDone(); };
-    save.onclick = () => { store.set(GEM_KEY, key.value.trim()); store.set(GEM_MODEL, model.value.trim()); close(); };
-    remove.onclick = () => { store.set(GEM_KEY, ""); store.set(GEM_MODEL, ""); close(); };
+    save.onclick = () => {
+      store.set("panel-ai-provider", p);
+      store.set("panel-ai-key-" + p, key.value.trim());
+      store.set("panel-ai-model-" + p, model.value.trim());
+      if (p === "custom") store.set("panel-ai-base-custom", base.value.trim());
+      if (p === "gemini") store.set("panel-gemini-key", "");
+      close();
+    };
+    remove.onclick = () => {
+      store.set("panel-ai-key-" + p, ""); store.set("panel-ai-model-" + p, "");
+      if (p === "gemini") store.set("panel-gemini-key", "");
+      if (p === "custom") store.set("panel-ai-base-custom", "");
+      close();
+    };
     cancel.onclick = close;
     ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
-    document.body.append(ov); key.focus();
+    document.body.append(ov);
+    fill(); key.focus();
   }
   function checkRuntime(banner) {
     const opts = $(".options");
@@ -397,12 +545,12 @@ const Core = (() => {
     if (opts) opts.prepend(h("span", { class: "engine-wrap" }, chip, btn));
     let onClaude = false;
     const paint = () => {
-      const hasKey = !!gemini.key();
       if (onClaude) { chip.textContent = "AI engine: Claude (your claude.ai account)"; chip.dataset.ok = "1"; btn.hidden = true; banner.hidden = true; return; }
-      chip.textContent = hasKey ? `AI engine: Google Gemini (${gemini.model()})` : "AI engine: Gemini key needed";
-      chip.dataset.ok = hasKey ? "1" : "";
-      btn.hidden = false; btn.textContent = hasKey ? "Change key" : "Set up free Gemini key";
-      banner.hidden = hasKey;
+      const ok = cfg.ready(), p = cfg.provider();
+      chip.textContent = ok ? `AI engine: ${PROVIDERS[p].name} · ${cfg.model(p)}` : "AI engine: add your AI key";
+      chip.dataset.ok = ok ? "1" : "";
+      btn.hidden = false; btn.textContent = ok ? "Change provider or key" : "Add your AI key";
+      banner.hidden = ok;
     };
     btn.onclick = () => engineSheet(paint);
     paint();

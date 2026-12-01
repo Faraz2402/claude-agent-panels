@@ -10,7 +10,7 @@
 <style>
 /* Layout: one narrow column, three panel rows you open every day. */
 :root {
-  --bg: #EEF0F5; --surface: #FFFFFF; --ink: #111526; --ink-2: #4B5169; --line: #D3D7E3;
+  --bg: #FFFFFF; --surface: #FFFFFF; --ink: #111526; --ink-2: #4B5169; --line: #D3D7E3;
   --job: #2A44E0; --roast: #D9480F; --gap: #0B7F7A;
   --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -28,7 +28,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 h1 { font-family: var(--font-display); font-size: clamp(34px, 6vw, 52px); line-height: 1.04; margin: 6px 0 10px; letter-spacing: -.01em; text-wrap: balance; }
 .lede { color: var(--ink-2); font-size: 17px; margin: 0; max-width: 62ch; }
 .panels { display: flex; flex-direction: column; gap: 14px; }
-a.panel { display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; text-decoration: none; color: inherit;
+a.panel { box-shadow: 0 1px 2px rgba(17, 21, 38, .04); display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; text-decoration: none; color: inherit;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
 a.panel:hover, a.panel:focus-visible { border-color: var(--c); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
 .tag { font-family: var(--font-mono); font-weight: 700; font-size: 14px; color: var(--c); border: 2px solid var(--c); border-radius: 10px; display: grid; place-items: center; height: 52px; }
@@ -46,7 +46,7 @@ footer { color: var(--ink-2); font-size: 13.5px; border-top: 1px solid var(--lin
 <body>
 <div class="wrap">
   <header>
-    <div class="brand">Agent panels · runs free with Google Gemini</div>
+    <div class="brand">Agent panels · bring your own AI key</div>
     <h1>Claude Agent Panels</h1>
     <p class="lede">Teams of AI agents that judge your resume, roast your project, or map your skill gaps, each from its own point of view. Open one, paste your details, press Run.</p>
   </header>
@@ -63,8 +63,8 @@ footer { color: var(--ink-2); font-size: 13.5px; border-top: 1px solid var(--lin
   <section class="note">
     <h3>First time on this device</h3>
     <ol>
-      <li>Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Google account, no card).</li>
-      <li>Open any panel and press <b>Set up free Gemini key</b>, then paste it. All three panels share it on this site.</li>
+      <li>Get an API key from any provider. Free options: <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> (use the model <code>openrouter/free</code>) or <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google Gemini</a>. Anthropic, OpenAI, Groq and any OpenAI-compatible service also work.</li>
+      <li>Open any panel, press <b>Add your AI key</b>, pick the provider, paste the key and choose a model. All three panels share it on this site.</li>
       <li>The key stays in this browser only. On a new phone or laptop, paste it once more.</li>
     </ol>
   </section>

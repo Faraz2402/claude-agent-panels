@@ -1,6 +1,6 @@
 /* Layout: one centred working column; inputs on top, the agent "panel table" below, verdict last. */
 :root {
-  --bg: #EEF0F5;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
   --surface-2: #E4E7EF;
   --ink: #111526;
@@ -179,9 +179,11 @@ textarea:focus, input:focus, select:focus { border-color: var(--accent); outline
 
 /* ---------- copy fallback ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(8, 10, 18, .55); display: grid; place-items: center; padding: 16px; z-index: 50; }
-.overlay .sheet { background: var(--surface); border-radius: var(--radius); padding: 18px; width: min(720px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.overlay .sheet { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; width: min(720px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.overlay .sheet > a { color: var(--accent); font-weight: 600; font-size: 14.5px; }
+.overlay .sheet label { margin-top: 4px; }
 .overlay textarea { min-height: 280px; font-family: var(--font-mono); font-size: 12.5px; }
-.overlay input[type=password] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: var(--font-mono); }
+.overlay input[type=password], .overlay input[type=text] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: var(--font-mono); }
 .overlay input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .overlay .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: 14.5px; }
 .overlay .steps a { color: var(--accent); font-weight: 600; }

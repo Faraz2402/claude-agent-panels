@@ -8,7 +8,7 @@ Teams of AI agents that each judge your work from their own point of view, then 
 | **ROAST** · Project Roast | Reviews a project, lists production upgrades, then interviews you on it | Senior Developer, CTO → Interviewer |
 | **GAP** · Skill Gap | Compares you with a dream job and builds a week-by-week roadmap | Recruiter, Tech Lead → Career Mentor |
 
-## Run it daily (free, no Claude usage)
+## Run it daily (bring your own AI key)
 
 **Hub:** https://faraz2402.github.io/claude-agent-panels/
 
@@ -16,13 +16,21 @@ Teams of AI agents that each judge your work from their own point of view, then 
 - ROAST: https://faraz2402.github.io/claude-agent-panels/apps/roast.html
 - GAP: https://faraz2402.github.io/claude-agent-panels/apps/gap.html
 
-On these links the agents run on **Google Gemini** with your own free API key:
+On these links the agents run on the AI provider you choose, with your own key:
 
-1. Get a key at https://aistudio.google.com/apikey (Google account, no card).
-2. Open any panel → **Set up free Gemini key** → paste → **Save key**.
-3. The key is saved only in that browser (localStorage) and sent only to `generativelanguage.googleapis.com`. Do it once per device.
+| Provider | Key from | Cost |
+|---|---|---|
+| **OpenRouter** (default) | https://openrouter.ai/keys | Free with model `openrouter/free` or any model ending in `:free`; other models use credits |
+| Google Gemini | https://aistudio.google.com/apikey | Free tier with daily limits |
+| Anthropic (Claude API) | https://console.anthropic.com/settings/keys | Pay per use; separate from any claude.ai plan |
+| OpenAI | https://platform.openai.com/api-keys | Pay per use |
+| Groq | https://console.groq.com/keys | Free tier with rate limits |
+| Other (OpenAI-compatible) | your provider | Any `/chat/completions` API: Together, Mistral, DeepSeek, a local LM Studio or Ollama server… |
 
-Free-tier limits apply (requests per minute and per day). A Hiring run is 8 requests; Roast and Gap are about 3 each. If you hit the limit, wait a minute, or try again the next day.
+1. Open any panel → **Add your AI key** → pick the provider → paste the key → pick a model (the list loads by itself; free OpenRouter models are listed first) → **Save**.
+2. The key is saved only in that browser (localStorage) and sent only to the provider you picked. Do it once per device.
+
+Free models have rate limits. A Hiring run is 8 requests; Roast and Gap are about 3 each. If you hit a limit, wait a minute or switch model.
 
 ## The same panels on claude.ai (uses Claude usage)
 
@@ -53,4 +61,4 @@ To change an agent's prompt, edit `PERSONA` / `PROMPT` in `source/src/<panel>.ht
 
 ## Credits
 
-Panels, prompts and the original design by @fullstackmodiji (see `START-HERE.md` and `Claude-Agent-Panels-Guide.pdf`). Gemini engine, hub page and build tweaks added for personal use.
+Panels, prompts and the original design by @fullstackmodiji (see `START-HERE.md` and `Claude-Agent-Panels-Guide.pdf`). Multi-provider engine, hub page and build tweaks added for personal use.

@@ -6,6 +6,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
 /*@CORE_CSS*/
+/* resume maker */
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.maker-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.maker-preview:empty { display: none; }
+.maker-preview { background: var(--surface-2); border-radius: 10px; overflow: auto; max-height: 760px; }
+.maker-preview .docx-wrapper { background: transparent; padding: 14px; align-items: flex-start; }
+.maker-preview .docx-wrapper > section.docx { box-shadow: 0 1px 6px rgba(17, 21, 38, .18); margin-bottom: 14px; }
 </style>
 
 <div class="wrap">
@@ -77,6 +84,7 @@
     <section class="stage">
       <div class="stage-head"><span class="eyebrow">Round 3 · The fix</span><h2>Every rejection, fixed</h2><p>Nothing is invented. Numbers you need to add show up as [placeholders].</p></div>
       <div class="grid two" id="stage3">
+        <div class="stack">
         <div class="doc">
           <div class="doc-bar"><b>Your fixed resume</b>
             <div class="row">
@@ -88,6 +96,26 @@
           <div class="doc-bar"><span class="hint">Fill the [placeholders] with real numbers, then:</span>
             <button class="btn" type="button" id="retest" disabled style="padding:10px 16px;font-size:15px">Re-test with all 7 judges</button>
           </div>
+        </div>
+
+        <div class="doc" id="maker">
+          <div class="doc-bar"><b>Resume maker: your format, new text</b></div>
+          <div class="maker-body">
+            <p class="hint">Upload your base resume. The text in “Your fixed resume” above is placed into your own layout: same fonts, sizes, spacing, indentation, bullets and links. Gaps such as missing dates are filled from your base resume. A Word file (.docx) gives an exact match; a PDF gives a close match.</p>
+            <div class="drop" id="maker-drop"></div>
+            <div class="runbar">
+              <button class="btn" type="button" id="make" disabled style="padding:10px 16px;font-size:15px">Make my resume</button>
+              <span class="status" id="maker-status"></span>
+            </div>
+            <div class="row" id="maker-dl" hidden>
+              <button class="ghost" type="button" id="maker-docx">Download .docx</button>
+              <button class="ghost" type="button" id="maker-pdf">Download PDF</button>
+              <span class="hint" id="maker-pdf-hint">For a PDF: open the .docx in Word → File → Save as PDF.</span>
+            </div>
+            <div class="md" id="maker-notes"></div>
+            <div class="maker-preview" id="maker-preview" aria-label="Preview of the new resume"></div>
+          </div>
+        </div>
         </div>
       </div>
     </section>
@@ -110,6 +138,9 @@
 
 <script>
 //@CORE_JS
+</script>
+<script>
+//@MAKER_JS
 </script>
 <script>
 (() => {
@@ -287,15 +318,19 @@ ${FORMAT[id]}${Core.langNote("feedback")}`;
 }
 
 function fixerPrompt(resume, reports) {
-  return `You are a senior resume writer for Indian tech freshers. Seven reviewers (an ATS, the hiring manager twice, a rival applicant, the CEO, a tech lead and HR) just tore this resume apart for the role below. Their reports are included. Rewrite the resume so it would survive all seven.
+  return `You are a senior resume writer who fits the rewrite to the candidate's level (fresher to senior). Seven reviewers (an ATS, the hiring manager twice, a rival applicant, the CEO, a tech lead and HR) just tore this resume apart for the role below. Their reports are included. Rewrite the resume so it would survive all seven.
 
 Hard rules:
-- Never invent jobs, employers, degrees, dates, projects, certifications or skills the candidate doesn't show. You may rephrase, reorder, cut, merge and sharpen.
-- Where a number would make a bullet stronger and the resume doesn't give one, write a placeholder in square brackets, e.g. "cut page load time by [X%]" or "used by [N] students". Never make up the number.
+- Never invent jobs, employers, clients, degrees, dates, projects, certifications or skills the candidate doesn't show. You may rephrase, sharpen and cut weak bullets.
+- DATES ARE SACRED: copy every date exactly as the original writes it: the start and end month/year of every job, every graduation or course year, every certification year. Never replace a date the original has with a placeholder, never drop it, never change its format. Use a placeholder like [Mon YYYY] only where the original itself has no date.
+- KEEP THE ORDER: keep the candidate's own section order, and inside each section keep the original order of jobs, projects, education and certifications. Do not move, merge, split or drop any job. Keep every job title, employer, client, location and date line exactly; only the bullets under them may change.
+- Keep every certification with its issuer and year, and every degree with its institution and year.
+- Where a number would make a bullet stronger and the resume doesn't give one, write a placeholder in square brackets, e.g. "cut processing time by [X%]" or "used by [N] users". Never make up the number.
 - Use the job description's exact keywords wherever they are true for this candidate.
 - Drop skills the resume can't back up, or move them under "Familiar with".
-- Plain text, ATS-friendly, one page: no tables, columns, icons or emojis. Sections in this order: name and one contact line (email, phone, city, LinkedIn, GitHub; use [placeholders] for missing links), Summary (2 lines, written for this role), Skills (grouped: Languages / Backend / Databases / Tools), Experience, Projects (each bullet: strong verb + what was built + tech + result), Education, Achievements & Certifications.
-- Remove DOB, father's name, marital status, hobbies and the declaration.
+- Plain text, ATS-friendly: no tables, columns, icons or emojis. One page for under 5 years of experience, two pages at most otherwise. Keep the name and contact line (email, phone, city, LinkedIn, GitHub or portfolio) as in the original; use [placeholders] only for links that are missing. A Summary of 2 to 3 lines written for this role goes right under the contact line (rewrite the existing one, or add one if there is none).
+- Remove DOB, father's name, marital status, photo, hobbies and the declaration.
+- Before you answer, check your rewrite line by line against the original: every job, date, employer, certification and degree in the original must appear, in the same order.
 
 ${data(resume)}
 
@@ -468,5 +503,6 @@ document.querySelector('[data-tab="free"]').addEventListener("click", () => {
   ]);
 });
 Core.checkRuntime($("#banner"));
+Maker.init({ fixed: $("#fixed"), role: () => $("#role").value });
 })();
 </script>

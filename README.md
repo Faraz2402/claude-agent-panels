@@ -6,7 +6,7 @@ Each agent is one AI call with one job: a role, your data, and a strict answer f
 
 | Panel | What it does | Agents | AI calls per run |
 |---|---|---|---|
-| **JOB**: Hiring Panel | 7 agents try to reject your resume for one real job, then a Fixer rewrites it to beat all 7 | 8 | 8 (+7 for a re-test) |
+| **JOB**: Hiring Panel | 7 agents try to reject your resume for one real job, then a Fixer rewrites it to beat all 7, and the resume maker puts it back into your own Word format | 8 | 8 (+7 for a re-test, +1 for the resume maker) |
 | **ROAST**: Project Roast | Reviews your project, lists production upgrades, then interviews you on it | 3 | 3 (+1 per answer graded) |
 | **GAP**: Skill Gap | Compares you with your dream job and builds a week-by-week roadmap | 3 | 3 |
 
@@ -75,9 +75,20 @@ ATS Gatekeeper → Hiring Manager (skim) → 5 judges (2 at a time) → Fixer �
 | 5 | **The CEO** | Ignores tool lists. Judges every line by "so what for the business?": users served, money or time saved, things shipped, problems owned end to end. | Verdict and score, lines with no business value, fixes. |
 | 6 | **Tech Lead** | Hunts buzzwords, skills with no project behind them, vague claims ("worked on ML") and tutorial-clone projects. | Verdict and score, "claims I'd break in the interview", with the exact question it would ask to break each one. |
 | 7 | **HR Red-flag Check** | Looks for duty-style bullets ("responsible for"), inflated claims, date gaps, a generic objective, typos, wrong length, missing LinkedIn/GitHub links, an unprofessional email, and personal details that don't belong (photo, DOB, father's name, marital status, "Declaration"). | Verdict and score, red flags found, fixes. |
-| 8 | **The Fixer** | Gets all 7 reports and rewrites the resume to survive every one of them. It never invents jobs, projects, skills or numbers. Where a number would help, it leaves a placeholder like `[X%]` for you to fill in. Uses the JD's exact keywords where they're true, and removes personal details. | "What I fixed" (each fix tagged with the reviewer it answers), a list of placeholders to fill in, and the full rewritten one-page resume to copy or download. |
+| 8 | **The Fixer** | Gets all 7 reports and rewrites the resume to survive every one of them. It never invents jobs, projects, skills or numbers. It copies every date exactly (job months and years, graduation and certification years), keeps your section order and the order of your jobs, and keeps every title, employer, client and location as written; only the bullets and summary change. Where a number would help, it leaves a placeholder like `[X%]`. Uses the JD's exact keywords where they're true, and removes personal details. | "What I fixed" (each fix tagged with the reviewer it answers), a list of placeholders to fill in, and the full rewritten resume (1 page under 5 years of experience, up to 2 pages otherwise). |
 
 After you fill in the placeholders, **Re-test with all 7 judges** shows the before → after: judges survived and average score.
+
+#### Resume maker (below "Your fixed resume")
+
+Turns the fixed text into a finished resume in **your own format**.
+
+1. Upload your base resume: **Word (.docx) for an exact match**, or PDF for a close match.
+2. Press **Make my resume**. One more AI call matches each new line to the line in your original that plays the same role (name, contact line, section heading, job title with dates, location line, bullet…). The maker then copies that line's formatting: font, size, bold/italic, colour, spacing, indentation, bullets, tab-aligned dates and clickable links. Page size and margins stay the same.
+3. Gaps are filled from your base resume: a `[Mon YYYY]` or a missing date, location, link or certification year is taken from the original. Anything still open is listed for you to fill in.
+4. Check the preview, then **Download .docx**. For a PDF: on the GitHub page press **Download PDF** (your browser's print window opens; choose *Save as PDF*); on claude.ai, open the .docx in Word → *File → Save as PDF*.
+
+Notes: a Word file is edited in place, so its styles, fonts and numbering stay exactly as they were. A PDF is rebuilt as a Word layout from the fonts, sizes, positions and links it contains; scanned (image-only) PDFs can't be read. Table-based layouts become normal lines. The on-page preview is approximate (for example, right-aligned dates may sit closer); the downloaded .docx is the real result.
 
 ### ROAST: Project Roast (3 agents)
 

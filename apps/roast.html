@@ -711,10 +711,29 @@ const Core = (() => {
     ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
     document.body.append(ov); ta.focus(); ta.select();
   }
-  async function saveText(filename, text, btn) {
+  /* Save a file: through claude.ai's downloads capability when on claude.ai, otherwise a normal browser download.
+     Resolves true when saved (or handed to the browser), false when the viewer declined. */
+  async function saveFile(filename, data) {
     const d = await downloader();
-    if (!d) { copy(text, btn); return; }
-    try { await d.save({ filename, data: text }); } catch (e) { if (e && e.code !== "declined") copy(text, btn); }
+    if (d) {
+      try { await d.save({ filename, data }); return true; }
+      catch (e) { if (e && e.code === "declined") return false; throw e; }
+    }
+    const blob = data instanceof Blob ? data : new Blob([data], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: filename, hidden: true });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  }
+  async function saveText(filename, text, btn) {
+    if (hasRuntime() && !(await downloader())) { copy(text, btn); return; }
+    try { await saveFile(filename, text); } catch (e) { copy(text, btn); }
+  }
+  async function pdfjs() {
+    if (!window.pdfjsLib) await loadScript(PDFJS);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFW;
+    return window.pdfjsLib;
   }
 
   /* ---------------- agent card ---------------- */
@@ -886,7 +905,7 @@ const Core = (() => {
   }
 
   return { $, $$, h, settings, langNote, ask, stopAll, FATAL, errorCopy, md, esc, parseHead, num, pool, fileInto, copy, saveText,
-    agentCard, runAgent, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
+    saveFile, loadScript, pdfjs, hasRuntime, agentCard, runAgent, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
 })();
 
 </script>

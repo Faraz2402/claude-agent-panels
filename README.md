@@ -14,11 +14,22 @@ Each agent is one AI call with one job: a role, your data, and a strict answer f
 
 **Hub:** https://faraz2402.github.io/claude-agent-panels/
 
-| Panel | Link |
-|---|---|
-| JOB: Hiring Panel | https://faraz2402.github.io/claude-agent-panels/apps/hiring.html |
-| ROAST: Project Roast | https://faraz2402.github.io/claude-agent-panels/apps/roast.html |
-| GAP: Skill Gap | https://faraz2402.github.io/claude-agent-panels/apps/gap.html |
+Every panel has two links. They're the same page; only the AI that runs it differs.
+
+| Panel | Run with your own AI key (free option) | Run on Claude only (claude.ai) |
+|---|---|---|
+| JOB: Hiring Panel | [hiring.html](https://faraz2402.github.io/claude-agent-panels/apps/hiring.html) | [Open on claude.ai](https://claude.ai/artifact/9wjz5Qd4czz2fn3ECwSyny) |
+| ROAST: Project Roast | [roast.html](https://faraz2402.github.io/claude-agent-panels/apps/roast.html) | [Open on claude.ai](https://claude.ai/artifact/9TRSeSnwdVJehEperbu3fd) |
+| GAP: Skill Gap | [gap.html](https://faraz2402.github.io/claude-agent-panels/apps/gap.html) | [Open on claude.ai](https://claude.ai/artifact/7VeWxN1yYWkZaEukqMzBc9) |
+
+| | Your own AI key (GitHub Pages) | Claude only (claude.ai) |
+|---|---|---|
+| AI that runs the agents | The provider you pick: OpenRouter, Gemini, Groq, Claude API, OpenAI… | Claude, on the signed-in claude.ai account |
+| Cost | Free with free models | Uses that account's Claude usage (the Free plan works) |
+| Setup | Add a key once per browser | Sign in to claude.ai and press **Allow** on first run |
+| Who can open it | Anyone | Only accounts the owner has shared it with (**Share** menu on the page) |
+
+### Your own AI key
 
 First time on a device: open a panel → **Add your AI key** → pick a provider → paste your key → pick a model → **Save**. All three panels share the key. It's saved only in your browser and sent only to the provider you picked.
 
@@ -31,13 +42,17 @@ First time on a device: open a panel → **Add your AI key** → pick a provider
 | OpenAI | https://platform.openai.com/api-keys | Pay per use |
 | Other (OpenAI-compatible) | your provider | Any `/chat/completions` API: Together, Mistral, DeepSeek, a local LM Studio or Ollama server… |
 
-### The same panels on claude.ai (run on Claude, use Claude usage)
-
-These run on the signed-in viewer's claude.ai account, with no API key. They're private to the owner until shared from the page's **Share** menu.
+### Claude only (claude.ai)
 
 - JOB: https://claude.ai/artifact/9wjz5Qd4czz2fn3ECwSyny
 - ROAST: https://claude.ai/artifact/9TRSeSnwdVJehEperbu3fd
 - GAP: https://claude.ai/artifact/7VeWxN1yYWkZaEukqMzBc9
+
+1. Sign in to claude.ai and open a link.
+2. Press the Run button. When Claude asks whether the page may use your account, press **Allow**.
+3. The chip above the Run button reads **"AI engine: Claude (your claude.ai account)"**. No key is needed.
+
+Each run counts against the signed-in account's Claude usage: a Hiring run is 8 messages, Roast and Gap about 3. If you can't open a link, the owner hasn't shared it with you yet. Use the GitHub link for that panel instead, or publish your own Claude copy (Route 5 in [`setup/SETUP.md`](setup/SETUP.md)).
 
 ---
 

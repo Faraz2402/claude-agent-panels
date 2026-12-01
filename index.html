@@ -28,19 +28,26 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 h1 { font-family: var(--font-display); font-size: clamp(34px, 6vw, 52px); line-height: 1.04; margin: 6px 0 10px; letter-spacing: -.01em; text-wrap: balance; }
 .lede { color: var(--ink-2); font-size: 17px; margin: 0; max-width: 62ch; }
 .panels { display: flex; flex-direction: column; gap: 14px; }
-a.panel { box-shadow: 0 1px 2px rgba(17, 21, 38, .04); display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; text-decoration: none; color: inherit;
+.panel { box-shadow: 0 1px 2px rgba(17, 21, 38, .04); display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-a.panel:hover, a.panel:focus-visible { border-color: var(--c); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+.panel:hover, .panel:focus-within { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
 .tag { font-family: var(--font-mono); font-weight: 700; font-size: 14px; color: var(--c); border: 2px solid var(--c); border-radius: 10px; display: grid; place-items: center; height: 52px; }
 .panel h2 { font-family: var(--font-display); font-size: 21px; margin: 0; }
 .panel p { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; }
-.go { font-family: var(--font-mono); font-size: 13px; color: var(--c); white-space: nowrap; }
+.panel .body { min-width: 0; }
+.links { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.links a { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; text-decoration: none; border-radius: 8px; padding: 6px 10px; }
+.links a:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+.go { background: var(--c); color: var(--bg); font-weight: 700; }
+.alt { color: var(--c); border: 1px solid var(--line); }
+.alt:hover { border-color: var(--c); }
+.engines { color: var(--ink-2); font-size: 14px; margin: -14px 0 0; }
 .note { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; font-size: 15px; }
 .note h3 { font-family: var(--font-display); margin: 0 0 8px; font-size: 18px; }
 .note ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .note a { color: var(--job); }
 footer { color: var(--ink-2); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 14px; }
-@media (max-width: 480px) { a.panel { grid-template-columns: 52px 1fr; } .go { display: none; } }
+@media (max-width: 560px) { .panel { grid-template-columns: 52px 1fr; } .links { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; flex-wrap: wrap; } }
 </style>
 </head>
 <body>
@@ -52,13 +59,17 @@ footer { color: var(--ink-2); font-size: 13.5px; border-top: 1px solid var(--lin
   </header>
 
   <nav class="panels" aria-label="Panels">
-    <a class="panel" href="apps/hiring.html" style="--c: var(--job)"><span class="tag">JOB</span>
-      <span><h2>Hiring Panel</h2><p>7 agents try to reject your resume for one job, then a Fixer rewrites it to beat all 7.</p></span><span class="go">Open →</span></a>
-    <a class="panel" href="apps/roast.html" style="--c: var(--roast)"><span class="tag">ROAST</span>
-      <span><h2>Project Roast</h2><p>A senior dev and a CTO review your project, then an interviewer grades your answers.</p></span><span class="go">Open →</span></a>
-    <a class="panel" href="apps/gap.html" style="--c: var(--gap)"><span class="tag">GAP</span>
-      <span><h2>Skill Gap</h2><p>A recruiter and a tech lead compare you with a dream job; a mentor builds the roadmap.</p></span><span class="go">Open →</span></a>
+    <div class="panel" style="--c: var(--job)"><span class="tag">JOB</span>
+      <span class="body"><h2>Hiring Panel</h2><p>7 agents try to reject your resume for one job, then a Fixer rewrites it to beat all 7.</p></span>
+      <span class="links"><a class="go" href="apps/hiring.html">Run with your key →</a><a class="alt" href="https://claude.ai/artifact/9wjz5Qd4czz2fn3ECwSyny" target="_blank" rel="noopener">Run on Claude ↗</a></span></div>
+    <div class="panel" style="--c: var(--roast)"><span class="tag">ROAST</span>
+      <span class="body"><h2>Project Roast</h2><p>A senior dev and a CTO review your project, then an interviewer grades your answers.</p></span>
+      <span class="links"><a class="go" href="apps/roast.html">Run with your key →</a><a class="alt" href="https://claude.ai/artifact/9TRSeSnwdVJehEperbu3fd" target="_blank" rel="noopener">Run on Claude ↗</a></span></div>
+    <div class="panel" style="--c: var(--gap)"><span class="tag">GAP</span>
+      <span class="body"><h2>Skill Gap</h2><p>A recruiter and a tech lead compare you with a dream job; a mentor builds the roadmap.</p></span>
+      <span class="links"><a class="go" href="apps/gap.html">Run with your key →</a><a class="alt" href="https://claude.ai/artifact/7VeWxN1yYWkZaEukqMzBc9" target="_blank" rel="noopener">Run on Claude ↗</a></span></div>
   </nav>
+  <p class="engines"><b>Run with your key</b>: free with an OpenRouter or Gemini key, works for anyone. <b>Run on Claude</b>: runs on your claude.ai account (uses Claude usage, opens only for accounts it's shared with).</p>
 
   <section class="note">
     <h3>First time on this device</h3>

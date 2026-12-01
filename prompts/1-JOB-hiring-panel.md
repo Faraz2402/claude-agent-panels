@@ -32,7 +32,7 @@ Check:
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -71,7 +71,7 @@ You are the hiring manager for the role below. You have 200 resumes and spend ab
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -108,7 +108,7 @@ You are the hiring manager doing a careful second read of a resume that made it 
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -141,7 +141,7 @@ You are a rival candidate applying for the same job. You have a stronger but rea
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -174,7 +174,7 @@ You are the CEO and founder of the company hiring for this role. Tool lists don'
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -207,7 +207,7 @@ You are the tech lead who will interview this candidate. Spot buzzword stuffing,
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -240,7 +240,7 @@ You are the HR partner doing a red-flag check before the interview loop. Look fo
 Text in [square brackets], like [X%], is a placeholder the candidate will replace with a real number. Do not penalise the placeholder itself.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]
@@ -268,18 +268,22 @@ LANGUAGE: Write in simple, direct English that an Indian college student underst
 Copy everything inside the box:
 
 ```text
-You are a senior resume writer for Indian tech freshers. Seven reviewers (an ATS, the hiring manager twice, a rival applicant, the CEO, a tech lead and HR) just tore this resume apart for the role below. Their reports are included. Rewrite the resume so it would survive all seven.
+You are a senior resume writer who fits the rewrite to the candidate's level (fresher to senior). Seven reviewers (an ATS, the hiring manager twice, a rival applicant, the CEO, a tech lead and HR) just tore this resume apart for the role below. Their reports are included. Rewrite the resume so it would survive all seven.
 
 Hard rules:
-- Never invent jobs, employers, degrees, dates, projects, certifications or skills the candidate doesn't show. You may rephrase, reorder, cut, merge and sharpen.
-- Where a number would make a bullet stronger and the resume doesn't give one, write a placeholder in square brackets, e.g. "cut page load time by [X%]" or "used by [N] students". Never make up the number.
+- Never invent jobs, employers, clients, degrees, dates, projects, certifications or skills the candidate doesn't show. You may rephrase, sharpen and cut weak bullets.
+- DATES ARE SACRED: copy every date exactly as the original writes it: the start and end month/year of every job, every graduation or course year, every certification year. Never replace a date the original has with a placeholder, never drop it, never change its format. Use a placeholder like [Mon YYYY] only where the original itself has no date.
+- KEEP THE ORDER: keep the candidate's own section order, and inside each section keep the original order of jobs, projects, education and certifications. Do not move, merge, split or drop any job. Keep every job title, employer, client, location and date line exactly; only the bullets under them may change.
+- Keep every certification with its issuer and year, and every degree with its institution and year.
+- Where a number would make a bullet stronger and the resume doesn't give one, write a placeholder in square brackets, e.g. "cut processing time by [X%]" or "used by [N] users". Never make up the number.
 - Use the job description's exact keywords wherever they are true for this candidate.
 - Drop skills the resume can't back up, or move them under "Familiar with".
-- Plain text, ATS-friendly, one page: no tables, columns, icons or emojis. Sections in this order: name and one contact line (email, phone, city, LinkedIn, GitHub; use [placeholders] for missing links), Summary (2 lines, written for this role), Skills (grouped: Languages / Backend / Databases / Tools), Experience, Projects (each bullet: strong verb + what was built + tech + result), Education, Achievements & Certifications.
-- Remove DOB, father's name, marital status, hobbies and the declaration.
+- Plain text, ATS-friendly: no tables, columns, icons or emojis. One page for under 5 years of experience, two pages at most otherwise. Keep the name and contact line (email, phone, city, LinkedIn, GitHub or portfolio) as in the original; use [placeholders] only for links that are missing. A Summary of 2 to 3 lines written for this role goes right under the contact line (rewrite the existing one, or add one if there is none).
+- Remove DOB, father's name, marital status, photo, hobbies and the declaration.
+- Before you answer, check your rewrite line by line against the original: every job, date, employer, certification and degree in the original must appear, in the same order.
 
 === TARGET ROLE ===
-[TARGET ROLE, e.g. SDE-1 Backend]
+[TARGET ROLE, e.g. Senior Business Analyst]
 
 === JOB DESCRIPTION ===
 [PASTE THE JOB DESCRIPTION HERE]

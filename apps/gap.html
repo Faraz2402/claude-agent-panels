@@ -1,0 +1,955 @@
+<meta charset="utf-8">
+<title>Claude Skill Gap Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one centred working column; inputs on top, the agent "panel table" below, verdict last. */
+:root {
+  --bg: #EEF0F5;
+  --surface: #FFFFFF;
+  --surface-2: #E4E7EF;
+  --ink: #111526;
+  --ink-2: #4B5169;
+  --line: #D3D7E3;
+  --accent: #2A44E0;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(42, 68, 224, .10);
+  --pass: #0F8A57;
+  --fail: #CF2739;
+  --warn: #B36A00;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C0F16; --surface: #151924; --surface-2: #1E2333; --ink: #ECEFF7; --ink-2: #A3AAC2; --line: #2A3044;
+    --accent: #8194FF; --accent-ink: #0C0F16; --accent-soft: rgba(129, 148, 255, .14);
+    --pass: #3DD68C; --fail: #FF5E6E; --warn: #F2AA3C; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C0F16; --surface: #151924; --surface-2: #1E2333; --ink: #ECEFF7; --ink-2: #A3AAC2; --line: #2A3044;
+  --accent: #8194FF; --accent-ink: #0C0F16; --accent-soft: rgba(129, 148, 255, .14);
+  --pass: #3DD68C; --fail: #FF5E6E; --warn: #F2AA3C; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- top ---------- */
+.top { display: flex; flex-direction: column; gap: 10px; }
+.brand { font-family: var(--font-mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.brand b { color: var(--accent); font-weight: 700; }
+.top h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.02; font-weight: 800; }
+.top h1 em { font-style: normal; color: var(--accent); }
+.top .lede { font-size: 18px; color: var(--ink-2); max-width: 68ch; }
+.banner { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); border-radius: 10px; padding: 12px 14px; font-size: 15px; }
+.banner b { color: var(--warn); }
+
+/* ---------- pipeline strip ---------- */
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: 13px; }
+.flow .step { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; display: flex; gap: 8px; align-items: center; }
+.flow .step i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; }
+.flow .arrow { color: var(--ink-2); }
+
+/* ---------- input card ---------- */
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+label, .label { font-weight: 650; font-size: 15px; }
+.hint { color: var(--ink-2); font-size: 13px; }
+textarea, input[type=text], input[type=number], select {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; line-height: 1.5;
+}
+textarea { resize: vertical; min-height: 120px; font-family: var(--font-body); }
+textarea.tall { min-height: 300px; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.sample-tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 6px; padding: 2px 6px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.options { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; padding-top: 4px; border-top: 1px dashed var(--line); padding-block: 14px 0; }
+.options label { font-weight: 500; display: flex; gap: 8px; align-items: center; }
+.options select { width: auto; padding: 7px 10px; }
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- buttons ---------- */
+.btn { border: 0; border-radius: 12px; padding: 14px 22px; font-weight: 700; font-size: 17px; cursor: pointer; background: var(--accent); color: var(--accent-ink); display: inline-flex; gap: 10px; align-items: center; }
+.btn:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .55; cursor: default; filter: none; }
+.ghost { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 8px 12px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.ghost:hover { border-color: var(--accent); color: var(--accent); }
+.ghost.small { padding: 5px 9px; font-size: 12.5px; }
+.ghost:disabled { opacity: .5; cursor: default; }
+.runbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.status { font-family: var(--font-mono); font-size: 14px; color: var(--ink-2); }
+.status.err { color: var(--fail); font-family: var(--font-body); }
+
+/* ---------- scoreboard ---------- */
+.board { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius); padding: 18px 22px; }
+.board .big { font-family: var(--font-display); font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.board .big small { font-size: 22px; opacity: .7; }
+.board .cap { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.board .stat { display: flex; flex-direction: column; gap: 6px; }
+.seats { display: flex; gap: 8px; flex-wrap: wrap; }
+.seatdot { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 700; border: 2px solid color-mix(in srgb, var(--bg) 35%, transparent); color: var(--bg); transition: background .3s, border-color .3s; }
+.seatdot[data-v=pass] { background: var(--pass); border-color: var(--pass); color: #fff; }
+.seatdot[data-v=fail] { background: var(--fail); border-color: var(--fail); color: #fff; }
+.seatdot[data-v=live] { border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.board .delta { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
+
+/* ---------- stages + agent cards ---------- */
+.stage { display: flex; flex-direction: column; gap: 14px; }
+.stage-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.stage-head h2 { font-size: 26px; font-weight: 750; }
+.stage-head .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.stage-head p { color: var(--ink-2); font-size: 15px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+@media (max-width: 440px) { .grid, .grid.two { grid-template-columns: 1fr; } }
+
+.agent { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; transition: border-color .3s, box-shadow .3s; }
+.agent[data-state=thinking], .agent[data-state=writing] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.agent-head { display: flex; gap: 12px; align-items: center; }
+.seat { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--font-mono); font-weight: 800; font-size: 14px; }
+.who { flex: 1; min-width: 0; }
+.who .eyebrow { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); }
+.who h3 { font-size: 20px; font-weight: 750; line-height: 1.15; }
+.pill { flex: none; font-family: var(--font-mono); font-size: 12px; padding: 4px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.agent[data-state=thinking] .pill, .agent[data-state=writing] .pill { background: var(--accent); color: var(--accent-ink); }
+.agent[data-state=queued] .pill { background: var(--surface-2); color: var(--warn); }
+.agent[data-state=error] .pill { background: var(--fail); color: #fff; }
+.blurb { color: var(--ink-2); font-size: 14.5px; }
+.out { min-height: 0; }
+.agent[data-state=thinking] .out:empty::before { content: attr(data-wait); color: var(--ink-2); font-family: var(--font-mono); font-size: 13.5px; animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.agent-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.score { font-family: var(--font-mono); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.err-note { color: var(--fail); font-size: 14px; }
+
+/* the rubber stamp: the verdict lands on the card */
+.stamp { display: none; flex: none; font-family: var(--font-display); font-weight: 800; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; padding: 3px 10px; border: 3px solid currentColor; border-radius: 8px; transform: rotate(-7deg); pointer-events: none; }
+.agent.stamped .stamp { display: block; }
+.agent.stamped .pill { display: none; }
+.agent-head { flex-wrap: wrap; }
+.stamp[data-tone=pass] { color: var(--pass); }
+.stamp[data-tone=fail] { color: var(--fail); }
+.stamp[data-tone=info] { color: var(--accent); }
+.agent.stamped .stamp { animation: stamp .38s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes stamp { from { transform: rotate(-7deg) scale(1.9); opacity: 0; } to { transform: rotate(-7deg) scale(1); opacity: 1; } }
+
+/* ---------- markdown output ---------- */
+.md { font-size: 15px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.md h3, .md h4 { font-family: var(--font-display); font-size: 15.5px; font-weight: 750; margin-top: 6px; color: var(--ink); }
+.md h4 { font-size: 14.5px; color: var(--accent); }
+.md ul, .md ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.md code { font-family: var(--font-mono); font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.md pre { background: var(--surface-2); border-radius: 10px; padding: 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; margin: 0; }
+.md strong { font-weight: 700; }
+.md .tbl { overflow-x: auto; }
+.md table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.md th, .md td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.md th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
+
+/* ---------- document (final resume) ---------- */
+.doc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.doc-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.doc-bar b { font-family: var(--font-display); font-size: 17px; }
+.doc pre { margin: 0; padding: 22px; font-family: var(--font-body); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 120px; }
+.doc pre:empty::before { content: "Your fixed resume appears here after the panel finishes."; color: var(--ink-2); }
+.doc pre mark { background: color-mix(in srgb, var(--warn) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+
+/* ---------- tabs + prompts ---------- */
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: none; padding: 10px 14px; font-weight: 650; color: var(--ink-2); border-bottom: 3px solid transparent; cursor: pointer; font-size: 15px; }
+.tab[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+.prompt-list { display: flex; flex-direction: column; gap: 14px; }
+.prompt-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.prompt-item pre { margin: 0; background: var(--bg); border-radius: 10px; padding: 12px; font-family: var(--font-mono); font-size: 12.5px; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+.howto { display: flex; flex-direction: column; gap: 8px; }
+.howto ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- copy fallback ---------- */
+.overlay { position: fixed; inset: 0; background: rgba(8, 10, 18, .55); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.overlay .sheet { background: var(--surface); border-radius: var(--radius); padding: 18px; width: min(720px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.overlay textarea { min-height: 280px; font-family: var(--font-mono); font-size: 12.5px; }
+.overlay input[type=password] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; font-family: var(--font-mono); }
+.overlay input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.overlay .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: 14.5px; }
+.overlay .steps a { color: var(--accent); font-weight: 600; }
+
+/* ---------- AI engine chip ---------- */
+.engine-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-basis: 100%; }
+.engine { font-family: var(--font-mono); font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); }
+.engine[data-ok="1"] { border-color: var(--pass); color: var(--pass); }
+
+footer.credit { color: var(--ink-2); font-size: 13.5px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+:root { --accent: #0B7F7A; --accent-ink: #FFFFFF; --accent-soft: rgba(11, 127, 122, .10); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #2FD0C6; --accent-ink: #04201E; --accent-soft: rgba(47, 208, 198, .14); } }
+:root[data-theme="dark"] { --accent: #2FD0C6; --accent-ink: #04201E; --accent-soft: rgba(47, 208, 198, .14); }
+.meter { width: 180px; max-width: 100%; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 25%, transparent); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .8s ease; }
+.mentor-wide { grid-column: 1 / -1; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>@fullstackmodiji</b><span>Claude Agent Panel 03 · GAP</span></div>
+    <h1>What's <em>missing</em> between you and your dream job?</h1>
+    <p class="lede">A recruiter, a tech lead and a career mentor compare your skills with one real job description. You find out which gaps get you filtered, which JD skills you can skip, and exactly what to learn first.</p>
+    <div class="flow" aria-label="How the panel runs">
+      <span class="step"><i>1</i>Recruiter</span><span class="arrow">+</span>
+      <span class="step"><i>2</i>Tech Lead</span><span class="arrow">→</span>
+      <span class="step"><i>3</i>Career Mentor roadmap</span>
+    </div>
+    <div class="banner" id="banner" hidden><b>Add a free Google Gemini key to run the agents here.</b> Press “Set up free Gemini key” below: it takes a minute and costs nothing. On claude.ai the same page runs on your Claude account instead. You can also copy the prompts from the “Run it free in Claude chat” tab.</div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="run" aria-selected="true" type="button">Run the panel</button>
+    <button class="tab" role="tab" data-tab="free" aria-selected="false" type="button">Run it free in Claude chat</button>
+  </nav>
+
+  <section data-panel="run" class="wrap" style="gap:28px">
+    <div class="box">
+      <div class="inputs">
+        <div class="field">
+          <div class="field-head"><label for="profile">Your current skills</label><span class="sample-tag" id="tag-p">Sample profile</span></div>
+          <span class="hint">Skills, projects, courses, internships. Or upload your resume.</span>
+          <div class="drop" id="drop"></div>
+          <textarea id="profile" class="tall" spellcheck="false" placeholder="Skills: …&#10;Projects: …"></textarea>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="role">Dream job</label><span class="sample-tag" id="tag-j">Sample job</span></div>
+          <input type="text" id="role" placeholder="e.g. Full Stack Developer, fresher">
+          <label for="jd" class="hint">Paste the full job description</label>
+          <textarea id="jd" class="tall" spellcheck="false" placeholder="Paste the job description here"></textarea>
+          <label for="hours">Hours you can study per week</label>
+          <input type="number" id="hours" min="2" max="60" step="1" value="12">
+        </div>
+      </div>
+      <div class="options">
+        <label for="opt-lang">Feedback language
+          <select id="opt-lang"><option value="en">English</option><option value="hi">Hinglish</option></select>
+        </label>
+        <label for="opt-fast"><input type="checkbox" id="opt-fast"> Fast mode (quicker, lighter answers)</label>
+        <button class="ghost small" type="button" id="load-sample">Load sample</button>
+        <button class="ghost small" type="button" id="clear">Clear</button>
+      </div>
+      <div class="runbar">
+        <button class="btn" id="run" type="button">Find my skill gaps</button>
+        <button class="ghost" id="stop" type="button" hidden>Stop</button>
+        <span class="status" id="status">3 agents · about 1–2 minutes</span>
+      </div>
+    </div>
+
+    <div class="board" aria-live="polite">
+      <div class="stat"><span class="cap">Shortlist chance today</span><span class="big" id="b-chance">–<small>%</small></span><div class="meter"><i id="b-meter"></i></div></div>
+      <div class="stat"><span class="cap">Learn now</span><span class="big" id="b-focus">–<small> skills</small></span></div>
+      <div class="stat"><span class="cap">Safe to skip</span><span class="big" id="b-skip">–<small> skills</small></span></div>
+      <div class="stat"><span class="cap">Job-ready in</span><span class="big" id="b-weeks">–<small> weeks</small></span></div>
+    </div>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 1 · The gaps</span><h2>What's missing, and what actually matters</h2></div>
+      <div class="grid two" id="stage1"></div>
+    </section>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 2 · The plan</span><h2>Your step-by-step roadmap</h2></div>
+      <div class="grid" id="stage2"></div>
+    </section>
+  </section>
+
+  <section data-panel="free" hidden class="wrap" style="gap:18px">
+    <div class="box howto">
+      <h2 style="font-size:24px">Run the same panel free in a normal Claude chat</h2>
+      <ol>
+        <li>Fill your skills and the job on the “Run the panel” tab. The prompts below update with your text.</li>
+        <li>Open claude.ai (free plan is fine) and send Agent 1 and Agent 2 in two separate new chats.</li>
+        <li>Paste both answers into the Agent 3 prompt and send it in a new chat to get your roadmap.</li>
+      </ol>
+    </div>
+    <div class="prompt-list" id="prompts"></div>
+  </section>
+
+  <footer class="credit"><span>Made by @fullstackmodiji · comment “Gap” for the full workflow</span><span>Runs on your own Claude account. Your details aren't stored by this page.</span></footer>
+</div>
+
+<script>
+/* Shared engine for the @fullstackmodiji Claude panels.
+   Every agent is one call to Claude through the artifact `sample` capability,
+   which runs on the VIEWER's own Claude account (free plan works). */
+const Core = (() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+
+  /* ---------------- Claude ---------------- */
+  let samplePromise, downloadsPromise;
+  const hasRuntime = () => !!(window.claude && typeof window.claude.use === "function");
+  function sampler() {
+    if (!samplePromise) samplePromise = hasRuntime() ? window.claude.use("sample").catch(() => null) : Promise.resolve(null);
+    return samplePromise;
+  }
+  function downloader() {
+    if (!downloadsPromise) downloadsPromise = hasRuntime() ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
+    return downloadsPromise;
+  }
+
+  const settings = { lang: "en", fast: false };
+
+  function langNote(kind = "feedback") {
+    if (settings.lang === "hi") {
+      return `\n\nLANGUAGE: Write your ${kind} in Hinglish: Roman-script Hindi mixed with English, the way Indian engineering students text each other ("Bhai, yeh bullet weak hai kyunki..."). Keep technical terms in English. Keep the headings and the first-line fields EXACTLY in English as specified above.`;
+    }
+    return `\n\nLANGUAGE: Write in simple, direct English that an Indian college student understands on the first read.`;
+  }
+
+  /* ---------------- Google Gemini (free API key; used when the page is NOT on claude.ai) ----------------
+     The key lives only in this browser's localStorage and is sent only to generativelanguage.googleapis.com. */
+  const GEM_KEY = "panel-gemini-key", GEM_MODEL = "panel-gemini-model";
+  const GEM_DEFAULT = "gemini-flash-latest", GEM_FAST = "gemini-flash-lite-latest";
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
+  };
+  const gemini = { key: () => store.get(GEM_KEY).trim(), model: () => store.get(GEM_MODEL).trim() || GEM_DEFAULT };
+
+  async function geminiAsk(prompt, { onText, json, signal }) {
+    const key = gemini.key();
+    if (!key) throw { code: "no_key" };
+    let model = gemini.model();
+    if (settings.fast && model === GEM_DEFAULT) model = GEM_FAST;
+    const stream = !!onText && !json;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:` +
+      (stream ? "streamGenerateContent?alt=sse" : "generateContent");
+    const body = { contents: [{ role: "user", parts: [{ text: String(prompt) }] }] };
+    if (json) body.generationConfig = { responseMimeType: "application/json" };
+    let res;
+    try {
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body), signal });
+    } catch (e) {
+      throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
+    }
+    if (!res.ok) {
+      let msg = "";
+      try { const j = await res.json(); msg = (j && j.error && j.error.message) || ""; } catch (e) {}
+      if (res.status === 429) throw { code: "rate_limited", reason: "gemini_quota", message: msg };
+      if (res.status === 401 || res.status === 403 || (res.status === 400 && /api.?key/i.test(msg))) throw { code: "bad_key", message: msg };
+      if (res.status === 404) throw { code: "bad_model", message: msg };
+      throw { code: "gemini_error", message: msg || `HTTP ${res.status}` };
+    }
+    const partsText = (o) => ((o && o.candidates && o.candidates[0] && o.candidates[0].content && o.candidates[0].content.parts) || [])
+      .filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const checkBlocked = (o) => { if (o && o.promptFeedback && o.promptFeedback.blockReason) throw { code: "refused" }; };
+    if (!stream) {
+      const o = await res.json();
+      checkBlocked(o);
+      const text = partsText(o);
+      if (!json) return { text, truncated: false };
+      try { return JSON.parse(text.trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "")); }
+      catch (e) { throw { code: "invalid_json" }; }
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", text = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          let o; try { o = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          checkBlocked(o);
+          const delta = partsText(o);
+          if (delta) { text += delta; onText({ text, delta }); }
+        }
+      }
+    } catch (e) {
+      if (e && e.code) throw e;
+      throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
+    }
+    return { text, truncated: false };
+  }
+
+  const live = new Set();
+  function stopAll() { for (const c of live) c.abort(); live.clear(); }
+
+  /* Claude (on claude.ai) when available, otherwise Google Gemini with the viewer's own free key. */
+  async function ask(prompt, { onText, json = false } = {}) {
+    const s = await sampler();
+    const ctl = new AbortController();
+    live.add(ctl);
+    try {
+      if (!s) return await geminiAsk(prompt, { onText, json, signal: ctl.signal });
+      const opts = { signal: ctl.signal };
+      if (onText) opts.onText = onText;
+      if (settings.fast) opts.modelTier = "quick";
+      return json ? await s.json(prompt, opts) : await s(prompt, opts);
+    } finally { live.delete(ctl); }
+  }
+
+  const FATAL = new Set(["unavailable", "not_granted", "sampling_disabled", "not_declared", "capability_disabled",
+    "capability_removed", "rate_limited", "session_expired", "cancelled", "no_key", "bad_key", "bad_model"]);
+  function errorCopy(e) {
+    const code = e && e.code;
+    switch (code) {
+      case "no_key": return "Add your free Google Gemini key first: press “Set up free Gemini key” above the Run button.";
+      case "bad_key": return "Google rejected that Gemini key. Press “Change key” and paste the key again from aistudio.google.com/apikey.";
+      case "bad_model": return "That Gemini model name wasn't found. Press “Change key” and clear the model box to use the default.";
+      case "gemini_error": return `Gemini returned an error: ${e.message || "unknown"}. Press Run again.`;
+      case "unavailable": return "Open this page on claude.ai while signed in. The agents run on your own Claude account (the free plan works).";
+      case "not_granted": return "This page wasn't allowed to use Claude. Reload the page and press Allow when Claude asks.";
+      case "sampling_disabled": return "Claude isn't available on this account.";
+      case "rate_limited": return e.reason === "gemini_quota"
+        ? "You've hit Gemini's free limit for now. Wait a minute and press Run again; if it still fails, the daily free quota is used up until tomorrow."
+        : e.reason === "usage_limit"
+        ? "You've reached your Claude usage limit for now. It resets after a few hours; try again then."
+        : "Too many requests at once. Wait a minute, then press Run again.";
+      case "session_expired": return "Your Claude session expired. Sign in again and reload this page.";
+      case "refused": return "Claude declined this input. Check the text you pasted and try again.";
+      case "cancelled": return "Stopped.";
+      case "invalid_json": return "The answer came back in the wrong shape. Press the button again.";
+      case "prompt_too_large": return "That's too much text. Paste a shorter version.";
+      default: return "The connection dropped. Press Run again.";
+    }
+  }
+
+  /* ---------------- tiny markdown (escapes first, so model text is never markup) ---------------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>");
+  function md(src) {
+    const lines = esc(src || "").split("\n");
+    let out = "", list = null, para = [], table = [], fence = null;
+    const flushPara = () => { if (para.length) { out += `<p>${inline(para.join(" "))}</p>`; para = []; } };
+    const flushList = () => { if (list) { out += `<${list.t}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.t}>`; list = null; } };
+    const flushTable = () => {
+      if (!table.length) return;
+      const rows = table.filter((r) => !/^\s*\|?[\s|:-]+\|?\s*$/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+      if (rows.length) {
+        const [head, ...body] = rows;
+        out += `<div class="tbl"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      }
+      table = [];
+    };
+    const flushAll = () => { flushPara(); flushList(); flushTable(); };
+    for (const line of lines) {
+      if (fence !== null) {
+        if (/^\s*```/.test(line)) { out += `<pre>${fence.join("\n")}</pre>`; fence = null; } else fence.push(line);
+        continue;
+      }
+      if (/^\s*```/.test(line)) { flushAll(); fence = []; continue; }
+      if (/^\s*\|.*\|\s*$/.test(line)) { flushPara(); flushList(); table.push(line); continue; }
+      flushTable();
+      let m;
+      if ((m = line.match(/^\s*(#{1,4})\s+(.*)$/))) { flushAll(); out += m[1].length >= 3 ? `<h4>${inline(m[2])}</h4>` : `<h3>${inline(m[2])}</h3>`; continue; }
+      if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { flushPara(); if (!list || list.t !== "ul") { flushList(); list = { t: "ul", items: [] }; } list.items.push(m[1]); continue; }
+      if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushPara(); if (!list || list.t !== "ol") { flushList(); list = { t: "ol", items: [] }; } list.items.push(m[1]); continue; }
+      if (!line.trim()) { flushAll(); continue; }
+      if (list && /^\s{2,}\S/.test(line)) { list.items[list.items.length - 1] += " " + line.trim(); continue; }
+      flushList(); para.push(line.trim());
+    }
+    if (fence !== null) out += `<pre>${fence.join("\n")}</pre>`;
+    flushAll();
+    return out;
+  }
+
+  /* Pull "KEY: value" header lines (VERDICT, SCORE...) out of an answer. */
+  function parseHead(text, keys) {
+    const fields = {}; const keep = [];
+    for (const line of String(text || "").split("\n")) {
+      const m = line.match(/^\s*[*_#>\s]*([A-Za-z][A-Za-z ]{1,24}?)[*_\s]*:\s*[*_\s]*(.+?)[*_\s]*$/);
+      if (m) {
+        const k = m[1].trim().toUpperCase();
+        if (keys.includes(k) && !(k in fields)) { fields[k] = m[2].trim(); continue; }
+      }
+      keep.push(line);
+    }
+    return { fields, body: keep.join("\n").replace(/^\s+/, "") };
+  }
+  const num = (s) => { const m = String(s ?? "").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+
+  /* ---------------- concurrency pool ---------------- */
+  function pool(n) {
+    let active = 0; const q = [];
+    const next = () => {
+      if (active >= n || !q.length) return;
+      active++;
+      const { fn, res, rej } = q.shift();
+      Promise.resolve().then(fn).then(res, rej).finally(() => { active--; next(); });
+    };
+    return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+  }
+
+  /* ---------------- files ---------------- */
+  const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  const PDFW = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const MAMMOTH = "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js";
+  const loaded = {};
+  function loadScript(src) {
+    if (!loaded[src]) loaded[src] = new Promise((res, rej) => {
+      const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load the file reader."));
+      document.head.append(s);
+    });
+    return loaded[src];
+  }
+  const tidy = (t) => t.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+  async function readFile(file) {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".pdf")) {
+      if (!window.pdfjsLib) await loadScript(PDFJS);
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFW;
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pages = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const tc = await (await doc.getPage(i)).getTextContent();
+        let s = "";
+        for (const it of tc.items) s += it.str + (it.hasEOL ? "\n" : " ");
+        pages.push(s);
+      }
+      return tidy(pages.join("\n"));
+    }
+    if (name.endsWith(".docx")) {
+      if (!window.mammoth) await loadScript(MAMMOTH);
+      const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return tidy(r.value);
+    }
+    if (/\.(txt|md|text)$/.test(name) || file.type.startsWith("text/")) return tidy(await file.text());
+    throw new Error("Use a PDF, DOCX or TXT file, or paste the text.");
+  }
+  /* Wire a drop zone + file button to a textarea. */
+  function fileInto(zone, textarea, onDone) {
+    const input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", hidden: true });
+    const btn = h("button", { class: "ghost small", type: "button", text: "Upload PDF / DOCX" });
+    const note = h("span", { text: "or drop the file here, or paste the text below" });
+    zone.append(btn, note, input);
+    btn.onclick = () => input.click();
+    const take = async (file) => {
+      if (!file) return;
+      note.textContent = `Reading ${file.name}…`;
+      try { textarea.value = await readFile(file); note.textContent = `Loaded ${file.name}`; onDone && onDone(); }
+      catch (e) { note.textContent = e.message || "Couldn't read that file. Paste the text instead."; }
+    };
+    input.onchange = () => take(input.files[0]);
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); take(e.dataTransfer.files[0]); });
+  }
+
+  /* ---------------- copy + save ---------------- */
+  function flash(btn, txt) { if (!btn) return; const old = btn.textContent; btn.textContent = txt; setTimeout(() => (btn.textContent = old), 1400); }
+  function copy(text, btn) {
+    let p;
+    try { p = navigator.clipboard.writeText(text); } catch (e) { p = Promise.reject(e); }
+    p.then(() => flash(btn, "Copied"), () => showText(text));
+  }
+  function showText(text) {
+    const ta = h("textarea", { readonly: true }); ta.value = text;
+    const close = h("button", { class: "ghost", type: "button", text: "Close" });
+    const ov = h("div", { class: "overlay" }, h("div", { class: "sheet" }, h("b", { text: "Select all and copy" }), ta, h("div", { class: "row" }, close)));
+    close.onclick = () => ov.remove();
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
+    document.body.append(ov); ta.focus(); ta.select();
+  }
+  async function saveText(filename, text, btn) {
+    const d = await downloader();
+    if (!d) { copy(text, btn); return; }
+    try { await d.save({ filename, data: text }); } catch (e) { if (e && e.code !== "declined") copy(text, btn); }
+  }
+
+  /* ---------------- agent card ---------------- */
+  const LABELS = { idle: "Waiting", queued: "In queue", thinking: "Thinking…", writing: "Writing…", done: "Done", error: "Stopped" };
+  function agentCard({ n, seat, name, role, blurb, wait }) {
+    const pill = h("span", { class: "pill", text: LABELS.idle });
+    const out = h("div", { class: "out md", "data-wait": wait || "Reading…" });
+    const stamp = h("div", { class: "stamp", "aria-hidden": "true" });
+    const score = h("span", { class: "score" });
+    const copyBtn = h("button", { class: "ghost small", type: "button", text: "Copy this agent's prompt" });
+    const el = h("article", { class: "agent", "data-state": "idle" },
+      h("header", { class: "agent-head" }, h("div", { class: "seat", text: seat }),
+        h("div", { class: "who" }, h("div", { class: "eyebrow", text: `Agent ${n} · ${role}` }), h("h3", { text: name })), pill, stamp),
+      h("p", { class: "blurb", text: blurb }), out, h("footer", { class: "agent-foot" }, score, copyBtn));
+    let prompt = "";
+    copyBtn.onclick = () => (prompt ? copy(prompt, copyBtn) : flash(copyBtn, "Run the panel first"));
+    const card = {
+      el, out,
+      setState(s) { el.dataset.state = s; pill.textContent = LABELS[s] || s; },
+      setPrompt(p) { prompt = p; },
+      getPrompt() { return prompt; },
+      render(t) { out.innerHTML = md(t); },
+      setScore(t) { score.textContent = t; },
+      setStamp(word, tone) { stamp.textContent = word; stamp.dataset.tone = tone; el.classList.remove("stamped"); void el.offsetWidth; el.classList.add("stamped"); },
+      reset() { out.innerHTML = ""; stamp.textContent = ""; el.classList.remove("stamped"); score.textContent = ""; card.setState("idle"); },
+      fail(e) { card.setState("error"); out.append(h("p", { class: "err-note", text: errorCopy(e) })); },
+    };
+    return card;
+  }
+
+  /* Run one agent into its card. Resolves {text, fields, body}. */
+  async function runAgent(card, prompt, keys = []) {
+    card.reset(); card.setPrompt(prompt); card.setState("thinking");
+    const { text } = await ask(prompt, {
+      onText: ({ text }) => { card.setState("writing"); card.render(parseHead(text, keys).body); },
+    });
+    const parsed = parseHead(text, keys);
+    card.render(parsed.body); card.setState("done");
+    return { text, ...parsed };
+  }
+
+  /* ---------------- page helpers ---------------- */
+  function timer(el) {
+    let t0 = 0, id = 0, label = "";
+    const paint = () => { const s = Math.floor((Date.now() - t0) / 1000); el.textContent = `${label} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    return {
+      start(l) { label = l; t0 = Date.now(); clearInterval(id); id = setInterval(paint, 500); paint(); el.classList.remove("err"); },
+      label(l) { label = l; paint(); },
+      stop(final, isErr) { clearInterval(id); if (final != null) el.textContent = final; el.classList.toggle("err", !!isErr); },
+      elapsed() { return Math.round((Date.now() - t0) / 1000); },
+    };
+  }
+  function drafts(key, ids) {
+    const k = "panel-draft-" + key;
+    const save = () => { try { const o = {}; ids.forEach((id) => (o[id] = $("#" + id).value)); localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} };
+    const load = () => { try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (!o) return false; ids.forEach((id) => { if (o[id] != null) $("#" + id).value = o[id]; }); return true; } catch (e) { return false; } };
+    let tid = 0;
+    ids.forEach((id) => $("#" + id).addEventListener("input", () => { clearTimeout(tid); tid = setTimeout(save, 400); }));
+    return { load, save, clear() { try { localStorage.removeItem(k); } catch (e) {} } };
+  }
+  function bindOptions() {
+    const lang = $("#opt-lang"), fast = $("#opt-fast");
+    if (lang) lang.onchange = () => (settings.lang = lang.value);
+    if (fast) fast.onchange = () => (settings.fast = fast.checked);
+  }
+  function bindTabs() {
+    $$(".tab").forEach((t) => (t.onclick = () => {
+      $$(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+      $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== t.dataset.tab));
+    }));
+  }
+  /* Engine chip + Gemini key sheet, added to the options row of every panel. */
+  function engineSheet(onDone) {
+    const key = h("input", { type: "password", id: "gem-key", autocomplete: "off", spellcheck: "false", placeholder: "Paste your Gemini API key" });
+    key.value = gemini.key();
+    const model = h("input", { type: "text", id: "gem-model", spellcheck: "false", placeholder: GEM_DEFAULT });
+    model.value = store.get(GEM_MODEL);
+    const save = h("button", { class: "btn", type: "button", text: "Save key", style: "padding:10px 16px;font-size:15px" });
+    const remove = h("button", { class: "ghost", type: "button", text: "Remove key" });
+    const cancel = h("button", { class: "ghost", type: "button", text: "Cancel" });
+    const link = h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener", text: "aistudio.google.com/apikey" });
+    const steps = h("ol", { class: "steps" },
+      h("li", {}, "Open ", link, " and sign in with your Google account."),
+      h("li", { text: "Press “Create API key” and copy it. The free tier needs no card." }),
+      h("li", { text: "Paste it below. It's saved only in this browser and sent only to Google's Gemini API." }));
+    const ov = h("div", { class: "overlay" }, h("div", { class: "sheet" },
+      h("b", { text: "Run the agents free with Google Gemini" }), steps,
+      h("label", { for: "gem-key", text: "Gemini API key" }), key,
+      h("label", { for: "gem-model", text: "Model (optional; leave empty for the newest free Flash model)" }), model,
+      h("div", { class: "row" }, save, remove, cancel)));
+    const close = () => { ov.remove(); onDone(); };
+    save.onclick = () => { store.set(GEM_KEY, key.value.trim()); store.set(GEM_MODEL, model.value.trim()); close(); };
+    remove.onclick = () => { store.set(GEM_KEY, ""); store.set(GEM_MODEL, ""); close(); };
+    cancel.onclick = close;
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+    document.body.append(ov); key.focus();
+  }
+  function checkRuntime(banner) {
+    const opts = $(".options");
+    const chip = h("span", { class: "engine", id: "engine" });
+    const btn = h("button", { class: "ghost small", type: "button", id: "engine-btn" });
+    if (opts) opts.prepend(h("span", { class: "engine-wrap" }, chip, btn));
+    let onClaude = false;
+    const paint = () => {
+      const hasKey = !!gemini.key();
+      if (onClaude) { chip.textContent = "AI engine: Claude (your claude.ai account)"; chip.dataset.ok = "1"; btn.hidden = true; banner.hidden = true; return; }
+      chip.textContent = hasKey ? `AI engine: Google Gemini (${gemini.model()})` : "AI engine: Gemini key needed";
+      chip.dataset.ok = hasKey ? "1" : "";
+      btn.hidden = false; btn.textContent = hasKey ? "Change key" : "Set up free Gemini key";
+      banner.hidden = hasKey;
+    };
+    btn.onclick = () => engineSheet(paint);
+    paint();
+    if (hasRuntime()) sampler().then((s) => { onClaude = !!s; paint(); });
+  }
+  function renderPrompts(listEl, items) {
+    listEl.replaceChildren(...items.map(({ title, text }) => {
+      const pre = h("pre", { text });
+      const b = h("button", { class: "ghost small", type: "button", text: "Copy prompt" });
+      b.onclick = () => copy(text, b);
+      return h("div", { class: "prompt-item" }, h("div", { class: "field-head" }, h("b", { text: title }), b), pre);
+    }));
+  }
+
+  return { $, $$, h, settings, langNote, ask, stopAll, FATAL, errorCopy, md, esc, parseHead, num, pool, fileInto, copy, saveText,
+    agentCard, runAgent, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
+})();
+
+</script>
+<script>
+(() => {
+const { $ } = Core;
+const IDS = ["profile", "role", "jd", "hours"];
+const SAMPLE = {
+  profile: `B.Tech CSE, final year (2026 batch), CGPA 7.9
+Skills: HTML, CSS, JavaScript, React (basics: components, hooks), C++ for DSA (180 LeetCode problems), MySQL basics, Git/GitHub
+Projects:
+- Portfolio website in React, deployed on Netlify
+- Movie search app using React + a public movie API
+- Library management system in C++ (console app, data saved in files)
+Courses: a JavaScript course on YouTube, CS50x (half done)
+No internship yet.`,
+  role: "Full Stack Developer (Fresher) · B2B SaaS product company",
+  jd: `Full Stack Developer, Fresher (2025/2026 batch)
+B2B SaaS product company · Pune / Remote · 6-9 LPA
+
+Responsibilities
+- Build features end to end in React + TypeScript (frontend) and Node.js/Express (backend)
+- Design REST APIs and work with PostgreSQL (schema design, joins, indexes)
+- Write unit tests with Jest / React Testing Library
+- Use Git, raise PRs and take part in code reviews
+- Deploy with Docker and GitHub Actions to AWS
+
+Requirements
+- Strong JavaScript fundamentals (closures, async/await, event loop)
+- React with hooks, state management (Redux Toolkit or Zustand)
+- TypeScript
+- Node.js + Express, REST API design, authentication (JWT/OAuth)
+- SQL (PostgreSQL), basic data modelling
+- Git
+
+Nice to have
+- Next.js, GraphQL
+- Docker, AWS (EC2, S3), CI/CD
+- Redis, message queues
+- Microservices, Kubernetes
+- System design basics`,
+  hours: "12",
+};
+
+const AGENTS = [
+  { id: "rec", n: 1, seat: "REC", name: "The Recruiter", role: "Shortlisting", wait: "Matching you against the JD…",
+    blurb: "Checks every JD requirement against your profile: what you have, what's weak, what's missing to get shortlisted." },
+  { id: "tl", n: 2, seat: "TL", name: "The Tech Lead", role: "Reality check", wait: "Separating real skills from JD wishlist…",
+    blurb: "Tells you which skills the team uses every day and which are just written in the JD, so you don't waste time." },
+  { id: "men", n: 3, seat: "MEN", name: "The Career Mentor", role: "Roadmap", wait: "Turning your gaps into a plan…",
+    blurb: "Turns every gap into a week-by-week learning roadmap: what to learn first, what to build, when to start applying." },
+];
+
+const data = () => `=== DREAM JOB ===
+${$("#role").value.trim() || "(infer it from the job description)"}
+
+=== JOB DESCRIPTION ===
+${$("#jd").value.trim()}
+
+=== CANDIDATE'S CURRENT PROFILE ===
+${$("#profile").value.trim()}`;
+const hours = () => Math.max(2, Math.min(60, parseInt($("#hours").value, 10) || 12));
+
+const PROMPT = {
+  rec: () => `You are a technical recruiter shortlisting candidates for the job below. Compare the candidate's profile with the job description, requirement by requirement.
+
+For every requirement in the JD, decide:
+- ✅ Have: the profile shows it with proof (a project, internship or certificate)
+- ⚠️ Weak: mentioned but not proven, or only the basics
+- ❌ Missing
+
+Also check gaps that aren't skills: relevant projects, internships, GitHub/portfolio, keywords, degree and graduation-year fit.
+
+${data()}
+
+Reply in exactly this format, with nothing before it:
+CHANCE: <shortlist chance today, 0-100>%
+| JD requirement | Must / Nice | You | Note |
+|---|---|---|---|
+| ... | Must | ✅ / ⚠️ / ❌ | 6 to 10 words |
+(8 to 14 rows, must-haves first)
+## Why you'd get filtered today
+1. ...
+2. ...
+3. ...
+## Quick wins this week
+- 2 to 3 things that raise the shortlist chance without learning anything new (keywords, links, how projects are described)
+
+Keep it under 320 words.${Core.langNote("notes and explanations")}`,
+
+  tl: () => `You are the tech lead of the team this job is for. Job descriptions are often wishlists copied from other JDs. Tell the candidate which skills the team really uses on this job and how deep they need to go, so they don't waste months on the wrong things. Judge for a fresher joining this team.
+
+${data()}
+
+Reply in exactly this format, with nothing before it:
+FOCUS: <how many skills you mark "Learn now", a number>
+SKIP: <how many skills you mark "Skip for now", a number>
+| Skill from JD | Real use on the job | Depth needed | Verdict |
+|---|---|---|---|
+| ... | Daily / Weekly / Rare / JD-only | Basics / Working / Deep | 🔥 Learn now / 🕒 Later / 🗑️ Skip for now |
+(cover every technical skill in the JD; mark skills the candidate already has well as "✅ Have")
+## Time-wasters to skip
+- 2 to 3 things students over-study for this role, and why
+## What the interview will actually test
+- 3 to 4 bullets
+
+Keep it under 320 words.${Core.langNote("explanations")}`,
+
+  men: (rec, tl) => `You are a career mentor for Indian engineering students. A recruiter and a tech lead have assessed this candidate's gaps for the job below (their reports are included). Turn the gaps into ONE step-by-step learning roadmap. The candidate can study ${hours()} hours a week.
+
+Rules:
+- Order by dependency first (learn what later skills need), then by impact on getting shortlisted.
+- Leave out what the tech lead marked "Skip for now". Put "Later" items at the end.
+- Every phase ends with proof: a feature, a small build or a deployed upgrade, never just "watch a course".
+- Name only well-known free resources (official docs, freeCodeCamp, The Odin Project, roadmap.sh, CS50, MDN, javascript.info). No URLs.
+- Upgrade the candidate's existing projects where you can instead of starting from zero.
+- Be realistic about ${hours()} hours a week.
+
+${data()}
+
+=== RECRUITER'S REPORT ===
+${rec || "(not available)"}
+
+=== TECH LEAD'S REPORT ===
+${tl || "(not available)"}
+
+Reply in exactly this format, with nothing before it:
+WEEKS: <total weeks until job-ready, a number>
+## Your roadmap
+### Week 1–2 · <skill>
+- Learn: the specific topics
+- Free resource: name
+- Proof: what to build or ship
+(4 to 6 phases like this, each with its own week range)
+## One capstone project that closes 3+ gaps
+**<name>**: what it is, which gaps it proves, and 3 features to build.
+## Add to your resume when done
+- 2 to 3 resume lines (use [placeholders] for numbers)
+## Start applying when
+One line.
+
+Keep it under 420 words.${Core.langNote("roadmap")}`,
+};
+
+/* ---------------- build ---------------- */
+const cards = {};
+for (const a of AGENTS) cards[a.id] = Core.agentCard(a);
+$("#stage1").append(cards.rec.el, cards.tl.el);
+$("#stage2").append(cards.men.el);
+const out = { rec: "", tl: "" };
+let running = false;
+const status = Core.timer($("#status"));
+
+function resetBoard() {
+  $("#b-chance").innerHTML = "–<small>%</small>"; $("#b-meter").style.width = "0";
+  $("#b-focus").innerHTML = "–<small> skills</small>"; $("#b-skip").innerHTML = "–<small> skills</small>"; $("#b-weeks").innerHTML = "–<small> weeks</small>";
+}
+
+async function agent(id) {
+  const card = cards[id];
+  try {
+    if (id === "rec") {
+      const r = await Core.runAgent(card, PROMPT.rec(), ["CHANCE"]);
+      out.rec = r.body;
+      const c = Core.num(r.fields.CHANCE);
+      if (c != null) { $("#b-chance").innerHTML = `${c}<small>%</small>`; $("#b-meter").style.width = Math.max(0, Math.min(100, c)) + "%"; }
+      card.setScore(c == null ? "" : `Shortlist chance ${c}%`);
+      card.setStamp(c == null ? "Checked" : c >= 60 ? "Likely shortlist" : "Gaps found", c != null && c >= 60 ? "pass" : "fail");
+    } else if (id === "tl") {
+      const r = await Core.runAgent(card, PROMPT.tl(), ["FOCUS", "SKIP"]);
+      out.tl = r.body;
+      const f = Core.num(r.fields.FOCUS), s = Core.num(r.fields.SKIP);
+      if (f != null) $("#b-focus").innerHTML = `${f}<small> skills</small>`;
+      if (s != null) $("#b-skip").innerHTML = `${s}<small> skills</small>`;
+      card.setScore(f == null ? "" : `${f} to learn now · ${s ?? 0} to skip`);
+      card.setStamp("Reality checked", "info");
+    } else {
+      const r = await Core.runAgent(card, PROMPT.men(out.rec, out.tl), ["WEEKS"]);
+      const w = Core.num(r.fields.WEEKS);
+      if (w != null) $("#b-weeks").innerHTML = `${w}<small> weeks</small>`;
+      card.setScore(w == null ? "" : `Job-ready in about ${w} weeks at ${hours()} h/week`);
+      card.setStamp("Plan ready", "pass");
+    }
+  } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+}
+
+function setRunning(on) { running = on; $("#run").disabled = on; $("#stop").hidden = !on; }
+
+async function run() {
+  if (running) return;
+  if ($("#profile").value.trim().length < 30) { status.stop("Add your current skills first.", true); return; }
+  if ($("#jd").value.trim().length < 60) { status.stop("Paste the job description first.", true); return; }
+  setRunning(true);
+  AGENTS.forEach((a) => cards[a.id].reset());
+  out.rec = out.tl = ""; resetBoard();
+  try {
+    status.start("Agents 1 + 2 · Recruiter and Tech Lead are checking");
+    await Promise.all([agent("rec"), agent("tl")]);
+    status.label("Agent 3 · The Career Mentor is building your roadmap");
+    await agent("men");
+    status.stop(`Done in ${status.elapsed()} s · your roadmap is ready`);
+  } catch (e) {
+    Core.stopAll();
+    status.stop(Core.errorCopy(e), e && e.code !== "cancelled");
+    AGENTS.forEach((a) => { const c = cards[a.id]; if (["queued", "thinking", "writing"].includes(c.el.dataset.state)) c.setState("error"); });
+  } finally { setRunning(false); }
+}
+
+/* ---------------- inputs ---------------- */
+const draft = Core.drafts("gap", IDS);
+const markSample = () => {
+  $("#tag-p").hidden = $("#profile").value.trim() !== SAMPLE.profile.trim();
+  $("#tag-j").hidden = $("#jd").value.trim() !== SAMPLE.jd.trim();
+};
+const loadSample = () => { IDS.forEach((id) => ($("#" + id).value = SAMPLE[id])); markSample(); };
+if (!draft.load()) loadSample();
+markSample();
+["profile", "jd"].forEach((id) => $("#" + id).addEventListener("input", markSample));
+Core.fileInto($("#drop"), $("#profile"), () => { markSample(); draft.save(); });
+$("#load-sample").onclick = () => { loadSample(); draft.save(); };
+$("#clear").onclick = () => { ["profile", "role", "jd"].forEach((id) => ($("#" + id).value = "")); markSample(); draft.save(); };
+$("#run").onclick = run;
+$("#stop").onclick = () => Core.stopAll();
+Core.bindOptions();
+Core.bindTabs();
+document.querySelector('[data-tab="free"]').addEventListener("click", () => {
+  Core.renderPrompts($("#prompts"), [
+    { title: "Agent 1 · The Recruiter", text: PROMPT.rec() },
+    { title: "Agent 2 · The Tech Lead", text: PROMPT.tl() },
+    { title: "Agent 3 · The Career Mentor (paste answers 1 and 2 into it)", text: PROMPT.men(out.rec || "[PASTE AGENT 1'S ANSWER HERE]", out.tl || "[PASTE AGENT 2'S ANSWER HERE]") },
+  ]);
+});
+Core.checkRuntime($("#banner"));
+})();
+</script>

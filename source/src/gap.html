@@ -1,0 +1,335 @@
+<meta charset="utf-8">
+<title>Claude Skill Gap Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/*@CORE_CSS*/
+:root { --accent: #0B7F7A; --accent-ink: #FFFFFF; --accent-soft: rgba(11, 127, 122, .10); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #2FD0C6; --accent-ink: #04201E; --accent-soft: rgba(47, 208, 198, .14); } }
+:root[data-theme="dark"] { --accent: #2FD0C6; --accent-ink: #04201E; --accent-soft: rgba(47, 208, 198, .14); }
+.meter { width: 180px; max-width: 100%; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 25%, transparent); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .8s ease; }
+.mentor-wide { grid-column: 1 / -1; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>@fullstackmodiji</b><span>Claude Agent Panel 03 · GAP</span></div>
+    <h1>What's <em>missing</em> between you and your dream job?</h1>
+    <p class="lede">A recruiter, a tech lead and a career mentor compare your skills with one real job description. You find out which gaps get you filtered, which JD skills you can skip, and exactly what to learn first.</p>
+    <div class="flow" aria-label="How the panel runs">
+      <span class="step"><i>1</i>Recruiter</span><span class="arrow">+</span>
+      <span class="step"><i>2</i>Tech Lead</span><span class="arrow">→</span>
+      <span class="step"><i>3</i>Career Mentor roadmap</span>
+    </div>
+    <div class="banner" id="banner" hidden><b>Add a free Google Gemini key to run the agents here.</b> Press “Set up free Gemini key” below: it takes a minute and costs nothing. On claude.ai the same page runs on your Claude account instead. You can also copy the prompts from the “Run it free in Claude chat” tab.</div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="run" aria-selected="true" type="button">Run the panel</button>
+    <button class="tab" role="tab" data-tab="free" aria-selected="false" type="button">Run it free in Claude chat</button>
+  </nav>
+
+  <section data-panel="run" class="wrap" style="gap:28px">
+    <div class="box">
+      <div class="inputs">
+        <div class="field">
+          <div class="field-head"><label for="profile">Your current skills</label><span class="sample-tag" id="tag-p">Sample profile</span></div>
+          <span class="hint">Skills, projects, courses, internships. Or upload your resume.</span>
+          <div class="drop" id="drop"></div>
+          <textarea id="profile" class="tall" spellcheck="false" placeholder="Skills: …&#10;Projects: …"></textarea>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="role">Dream job</label><span class="sample-tag" id="tag-j">Sample job</span></div>
+          <input type="text" id="role" placeholder="e.g. Full Stack Developer, fresher">
+          <label for="jd" class="hint">Paste the full job description</label>
+          <textarea id="jd" class="tall" spellcheck="false" placeholder="Paste the job description here"></textarea>
+          <label for="hours">Hours you can study per week</label>
+          <input type="number" id="hours" min="2" max="60" step="1" value="12">
+        </div>
+      </div>
+      <div class="options">
+        <label for="opt-lang">Feedback language
+          <select id="opt-lang"><option value="en">English</option><option value="hi">Hinglish</option></select>
+        </label>
+        <label for="opt-fast"><input type="checkbox" id="opt-fast"> Fast mode (quicker, lighter answers)</label>
+        <button class="ghost small" type="button" id="load-sample">Load sample</button>
+        <button class="ghost small" type="button" id="clear">Clear</button>
+      </div>
+      <div class="runbar">
+        <button class="btn" id="run" type="button">Find my skill gaps</button>
+        <button class="ghost" id="stop" type="button" hidden>Stop</button>
+        <span class="status" id="status">3 agents · about 1–2 minutes</span>
+      </div>
+    </div>
+
+    <div class="board" aria-live="polite">
+      <div class="stat"><span class="cap">Shortlist chance today</span><span class="big" id="b-chance">–<small>%</small></span><div class="meter"><i id="b-meter"></i></div></div>
+      <div class="stat"><span class="cap">Learn now</span><span class="big" id="b-focus">–<small> skills</small></span></div>
+      <div class="stat"><span class="cap">Safe to skip</span><span class="big" id="b-skip">–<small> skills</small></span></div>
+      <div class="stat"><span class="cap">Job-ready in</span><span class="big" id="b-weeks">–<small> weeks</small></span></div>
+    </div>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 1 · The gaps</span><h2>What's missing, and what actually matters</h2></div>
+      <div class="grid two" id="stage1"></div>
+    </section>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 2 · The plan</span><h2>Your step-by-step roadmap</h2></div>
+      <div class="grid" id="stage2"></div>
+    </section>
+  </section>
+
+  <section data-panel="free" hidden class="wrap" style="gap:18px">
+    <div class="box howto">
+      <h2 style="font-size:24px">Run the same panel free in a normal Claude chat</h2>
+      <ol>
+        <li>Fill your skills and the job on the “Run the panel” tab. The prompts below update with your text.</li>
+        <li>Open claude.ai (free plan is fine) and send Agent 1 and Agent 2 in two separate new chats.</li>
+        <li>Paste both answers into the Agent 3 prompt and send it in a new chat to get your roadmap.</li>
+      </ol>
+    </div>
+    <div class="prompt-list" id="prompts"></div>
+  </section>
+
+  <footer class="credit"><span>Made by @fullstackmodiji · comment “Gap” for the full workflow</span><span>Runs on your own Claude account. Your details aren't stored by this page.</span></footer>
+</div>
+
+<script>
+//@CORE_JS
+</script>
+<script>
+(() => {
+const { $ } = Core;
+const IDS = ["profile", "role", "jd", "hours"];
+const SAMPLE = {
+  profile: `B.Tech CSE, final year (2026 batch), CGPA 7.9
+Skills: HTML, CSS, JavaScript, React (basics: components, hooks), C++ for DSA (180 LeetCode problems), MySQL basics, Git/GitHub
+Projects:
+- Portfolio website in React, deployed on Netlify
+- Movie search app using React + a public movie API
+- Library management system in C++ (console app, data saved in files)
+Courses: a JavaScript course on YouTube, CS50x (half done)
+No internship yet.`,
+  role: "Full Stack Developer (Fresher) · B2B SaaS product company",
+  jd: `Full Stack Developer, Fresher (2025/2026 batch)
+B2B SaaS product company · Pune / Remote · 6-9 LPA
+
+Responsibilities
+- Build features end to end in React + TypeScript (frontend) and Node.js/Express (backend)
+- Design REST APIs and work with PostgreSQL (schema design, joins, indexes)
+- Write unit tests with Jest / React Testing Library
+- Use Git, raise PRs and take part in code reviews
+- Deploy with Docker and GitHub Actions to AWS
+
+Requirements
+- Strong JavaScript fundamentals (closures, async/await, event loop)
+- React with hooks, state management (Redux Toolkit or Zustand)
+- TypeScript
+- Node.js + Express, REST API design, authentication (JWT/OAuth)
+- SQL (PostgreSQL), basic data modelling
+- Git
+
+Nice to have
+- Next.js, GraphQL
+- Docker, AWS (EC2, S3), CI/CD
+- Redis, message queues
+- Microservices, Kubernetes
+- System design basics`,
+  hours: "12",
+};
+
+const AGENTS = [
+  { id: "rec", n: 1, seat: "REC", name: "The Recruiter", role: "Shortlisting", wait: "Matching you against the JD…",
+    blurb: "Checks every JD requirement against your profile: what you have, what's weak, what's missing to get shortlisted." },
+  { id: "tl", n: 2, seat: "TL", name: "The Tech Lead", role: "Reality check", wait: "Separating real skills from JD wishlist…",
+    blurb: "Tells you which skills the team uses every day and which are just written in the JD, so you don't waste time." },
+  { id: "men", n: 3, seat: "MEN", name: "The Career Mentor", role: "Roadmap", wait: "Turning your gaps into a plan…",
+    blurb: "Turns every gap into a week-by-week learning roadmap: what to learn first, what to build, when to start applying." },
+];
+
+const data = () => `=== DREAM JOB ===
+${$("#role").value.trim() || "(infer it from the job description)"}
+
+=== JOB DESCRIPTION ===
+${$("#jd").value.trim()}
+
+=== CANDIDATE'S CURRENT PROFILE ===
+${$("#profile").value.trim()}`;
+const hours = () => Math.max(2, Math.min(60, parseInt($("#hours").value, 10) || 12));
+
+const PROMPT = {
+  rec: () => `You are a technical recruiter shortlisting candidates for the job below. Compare the candidate's profile with the job description, requirement by requirement.
+
+For every requirement in the JD, decide:
+- ✅ Have: the profile shows it with proof (a project, internship or certificate)
+- ⚠️ Weak: mentioned but not proven, or only the basics
+- ❌ Missing
+
+Also check gaps that aren't skills: relevant projects, internships, GitHub/portfolio, keywords, degree and graduation-year fit.
+
+${data()}
+
+Reply in exactly this format, with nothing before it:
+CHANCE: <shortlist chance today, 0-100>%
+| JD requirement | Must / Nice | You | Note |
+|---|---|---|---|
+| ... | Must | ✅ / ⚠️ / ❌ | 6 to 10 words |
+(8 to 14 rows, must-haves first)
+## Why you'd get filtered today
+1. ...
+2. ...
+3. ...
+## Quick wins this week
+- 2 to 3 things that raise the shortlist chance without learning anything new (keywords, links, how projects are described)
+
+Keep it under 320 words.${Core.langNote("notes and explanations")}`,
+
+  tl: () => `You are the tech lead of the team this job is for. Job descriptions are often wishlists copied from other JDs. Tell the candidate which skills the team really uses on this job and how deep they need to go, so they don't waste months on the wrong things. Judge for a fresher joining this team.
+
+${data()}
+
+Reply in exactly this format, with nothing before it:
+FOCUS: <how many skills you mark "Learn now", a number>
+SKIP: <how many skills you mark "Skip for now", a number>
+| Skill from JD | Real use on the job | Depth needed | Verdict |
+|---|---|---|---|
+| ... | Daily / Weekly / Rare / JD-only | Basics / Working / Deep | 🔥 Learn now / 🕒 Later / 🗑️ Skip for now |
+(cover every technical skill in the JD; mark skills the candidate already has well as "✅ Have")
+## Time-wasters to skip
+- 2 to 3 things students over-study for this role, and why
+## What the interview will actually test
+- 3 to 4 bullets
+
+Keep it under 320 words.${Core.langNote("explanations")}`,
+
+  men: (rec, tl) => `You are a career mentor for Indian engineering students. A recruiter and a tech lead have assessed this candidate's gaps for the job below (their reports are included). Turn the gaps into ONE step-by-step learning roadmap. The candidate can study ${hours()} hours a week.
+
+Rules:
+- Order by dependency first (learn what later skills need), then by impact on getting shortlisted.
+- Leave out what the tech lead marked "Skip for now". Put "Later" items at the end.
+- Every phase ends with proof: a feature, a small build or a deployed upgrade, never just "watch a course".
+- Name only well-known free resources (official docs, freeCodeCamp, The Odin Project, roadmap.sh, CS50, MDN, javascript.info). No URLs.
+- Upgrade the candidate's existing projects where you can instead of starting from zero.
+- Be realistic about ${hours()} hours a week.
+
+${data()}
+
+=== RECRUITER'S REPORT ===
+${rec || "(not available)"}
+
+=== TECH LEAD'S REPORT ===
+${tl || "(not available)"}
+
+Reply in exactly this format, with nothing before it:
+WEEKS: <total weeks until job-ready, a number>
+## Your roadmap
+### Week 1–2 · <skill>
+- Learn: the specific topics
+- Free resource: name
+- Proof: what to build or ship
+(4 to 6 phases like this, each with its own week range)
+## One capstone project that closes 3+ gaps
+**<name>**: what it is, which gaps it proves, and 3 features to build.
+## Add to your resume when done
+- 2 to 3 resume lines (use [placeholders] for numbers)
+## Start applying when
+One line.
+
+Keep it under 420 words.${Core.langNote("roadmap")}`,
+};
+
+/* ---------------- build ---------------- */
+const cards = {};
+for (const a of AGENTS) cards[a.id] = Core.agentCard(a);
+$("#stage1").append(cards.rec.el, cards.tl.el);
+$("#stage2").append(cards.men.el);
+const out = { rec: "", tl: "" };
+let running = false;
+const status = Core.timer($("#status"));
+
+function resetBoard() {
+  $("#b-chance").innerHTML = "–<small>%</small>"; $("#b-meter").style.width = "0";
+  $("#b-focus").innerHTML = "–<small> skills</small>"; $("#b-skip").innerHTML = "–<small> skills</small>"; $("#b-weeks").innerHTML = "–<small> weeks</small>";
+}
+
+async function agent(id) {
+  const card = cards[id];
+  try {
+    if (id === "rec") {
+      const r = await Core.runAgent(card, PROMPT.rec(), ["CHANCE"]);
+      out.rec = r.body;
+      const c = Core.num(r.fields.CHANCE);
+      if (c != null) { $("#b-chance").innerHTML = `${c}<small>%</small>`; $("#b-meter").style.width = Math.max(0, Math.min(100, c)) + "%"; }
+      card.setScore(c == null ? "" : `Shortlist chance ${c}%`);
+      card.setStamp(c == null ? "Checked" : c >= 60 ? "Likely shortlist" : "Gaps found", c != null && c >= 60 ? "pass" : "fail");
+    } else if (id === "tl") {
+      const r = await Core.runAgent(card, PROMPT.tl(), ["FOCUS", "SKIP"]);
+      out.tl = r.body;
+      const f = Core.num(r.fields.FOCUS), s = Core.num(r.fields.SKIP);
+      if (f != null) $("#b-focus").innerHTML = `${f}<small> skills</small>`;
+      if (s != null) $("#b-skip").innerHTML = `${s}<small> skills</small>`;
+      card.setScore(f == null ? "" : `${f} to learn now · ${s ?? 0} to skip`);
+      card.setStamp("Reality checked", "info");
+    } else {
+      const r = await Core.runAgent(card, PROMPT.men(out.rec, out.tl), ["WEEKS"]);
+      const w = Core.num(r.fields.WEEKS);
+      if (w != null) $("#b-weeks").innerHTML = `${w}<small> weeks</small>`;
+      card.setScore(w == null ? "" : `Job-ready in about ${w} weeks at ${hours()} h/week`);
+      card.setStamp("Plan ready", "pass");
+    }
+  } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+}
+
+function setRunning(on) { running = on; $("#run").disabled = on; $("#stop").hidden = !on; }
+
+async function run() {
+  if (running) return;
+  if ($("#profile").value.trim().length < 30) { status.stop("Add your current skills first.", true); return; }
+  if ($("#jd").value.trim().length < 60) { status.stop("Paste the job description first.", true); return; }
+  setRunning(true);
+  AGENTS.forEach((a) => cards[a.id].reset());
+  out.rec = out.tl = ""; resetBoard();
+  try {
+    status.start("Agents 1 + 2 · Recruiter and Tech Lead are checking");
+    await Promise.all([agent("rec"), agent("tl")]);
+    status.label("Agent 3 · The Career Mentor is building your roadmap");
+    await agent("men");
+    status.stop(`Done in ${status.elapsed()} s · your roadmap is ready`);
+  } catch (e) {
+    Core.stopAll();
+    status.stop(Core.errorCopy(e), e && e.code !== "cancelled");
+    AGENTS.forEach((a) => { const c = cards[a.id]; if (["queued", "thinking", "writing"].includes(c.el.dataset.state)) c.setState("error"); });
+  } finally { setRunning(false); }
+}
+
+/* ---------------- inputs ---------------- */
+const draft = Core.drafts("gap", IDS);
+const markSample = () => {
+  $("#tag-p").hidden = $("#profile").value.trim() !== SAMPLE.profile.trim();
+  $("#tag-j").hidden = $("#jd").value.trim() !== SAMPLE.jd.trim();
+};
+const loadSample = () => { IDS.forEach((id) => ($("#" + id).value = SAMPLE[id])); markSample(); };
+if (!draft.load()) loadSample();
+markSample();
+["profile", "jd"].forEach((id) => $("#" + id).addEventListener("input", markSample));
+Core.fileInto($("#drop"), $("#profile"), () => { markSample(); draft.save(); });
+$("#load-sample").onclick = () => { loadSample(); draft.save(); };
+$("#clear").onclick = () => { ["profile", "role", "jd"].forEach((id) => ($("#" + id).value = "")); markSample(); draft.save(); };
+$("#run").onclick = run;
+$("#stop").onclick = () => Core.stopAll();
+Core.bindOptions();
+Core.bindTabs();
+document.querySelector('[data-tab="free"]').addEventListener("click", () => {
+  Core.renderPrompts($("#prompts"), [
+    { title: "Agent 1 · The Recruiter", text: PROMPT.rec() },
+    { title: "Agent 2 · The Tech Lead", text: PROMPT.tl() },
+    { title: "Agent 3 · The Career Mentor (paste answers 1 and 2 into it)", text: PROMPT.men(out.rec || "[PASTE AGENT 1'S ANSWER HERE]", out.tl || "[PASTE AGENT 2'S ANSWER HERE]") },
+  ]);
+});
+Core.checkRuntime($("#banner"));
+})();
+</script>

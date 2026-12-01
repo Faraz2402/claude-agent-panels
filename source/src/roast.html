@@ -1,0 +1,379 @@
+<meta charset="utf-8">
+<title>Claude Project Roast Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/*@CORE_CSS*/
+:root { --accent: #D9480F; --accent-ink: #FFFFFF; --accent-soft: rgba(217, 72, 15, .10); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #FF8A4C; --accent-ink: #160B05; --accent-soft: rgba(255, 138, 76, .15); } }
+:root[data-theme="dark"] { --accent: #FF8A4C; --accent-ink: #160B05; --accent-soft: rgba(255, 138, 76, .15); }
+.qlist { display: flex; flex-direction: column; gap: 14px; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.q .qhead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.q .qn { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+.q .qtype { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; background: var(--surface-2); color: var(--ink-2); border-radius: 6px; padding: 2px 7px; }
+.q .qtext { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.25; }
+.q .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; font-size: 14px; color: var(--ink-2); }
+.q .meta b { color: var(--ink); font-weight: 650; }
+.q textarea { min-height: 90px; }
+.q .coach { border-top: 1px dashed var(--line); padding-top: 12px; }
+.q .coach:empty { display: none; }
+.q .gscore { font-family: var(--font-mono); font-weight: 700; }
+.empty-q { color: var(--ink-2); font-size: 15px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>@fullstackmodiji</b><span>Claude Agent Panel 02 · ROAST</span></div>
+    <h1>3 Claude agents <em>roast</em> your project before the interviewer does.</h1>
+    <p class="lede">A senior developer tears into your code and architecture, a CTO lists what it needs to become a real product, and an interviewer asks you the questions that make people go blank, then fixes your answers.</p>
+    <div class="flow" aria-label="How the panel runs">
+      <span class="step"><i>1</i>Senior Developer</span><span class="arrow">+</span>
+      <span class="step"><i>2</i>CTO</span><span class="arrow">→</span>
+      <span class="step"><i>3</i>Interviewer + answer coach</span>
+    </div>
+    <div class="banner" id="banner" hidden><b>Add a free Google Gemini key to run the agents here.</b> Press “Set up free Gemini key” below: it takes a minute and costs nothing. On claude.ai the same page runs on your Claude account instead. You can also copy the prompts from the “Run it free in Claude chat” tab.</div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="run" aria-selected="true" type="button">Run the panel</button>
+    <button class="tab" role="tab" data-tab="free" aria-selected="false" type="button">Run it free in Claude chat</button>
+  </nav>
+
+  <section data-panel="run" class="wrap" style="gap:28px">
+    <div class="box">
+      <div class="inputs">
+        <div class="field">
+          <div class="field-head"><label for="pname">Project name</label><span class="sample-tag" id="tag">Sample project</span></div>
+          <input type="text" id="pname" placeholder="e.g. CampusKart">
+          <label for="what">What it does and who uses it</label>
+          <textarea id="what" placeholder="One or two lines"></textarea>
+          <label for="stack">Tech stack</label>
+          <input type="text" id="stack" placeholder="e.g. React, Node.js, Express, MongoDB, deployed on Render">
+          <label for="level">You are</label>
+          <select id="level">
+            <option>a 2nd/3rd year student</option>
+            <option selected>a final-year student</option>
+            <option>a fresher job-hunting</option>
+            <option>a developer with 1-2 years of experience</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="how">How it works</label>
+          <span class="hint">Auth, database, APIs, deployment, how features work, anything you know. More detail = a better roast.</span>
+          <textarea id="how" class="tall" spellcheck="false" placeholder="- Login with JWT…&#10;- Data stored in…"></textarea>
+          <label for="code">Code or README (optional)</label>
+          <textarea id="code" spellcheck="false" placeholder="Paste your README or the most important file"></textarea>
+        </div>
+      </div>
+      <div class="options">
+        <label for="opt-lang">Feedback language
+          <select id="opt-lang"><option value="en">English</option><option value="hi">Hinglish</option></select>
+        </label>
+        <label for="opt-fast"><input type="checkbox" id="opt-fast"> Fast mode (quicker, lighter answers)</label>
+        <button class="ghost small" type="button" id="load-sample">Load sample</button>
+        <button class="ghost small" type="button" id="clear">Clear</button>
+      </div>
+      <div class="runbar">
+        <button class="btn" id="run" type="button">Roast my project</button>
+        <button class="ghost" id="stop" type="button" hidden>Stop</button>
+        <span class="status" id="status">3 agents · about 1–2 minutes</span>
+      </div>
+    </div>
+
+    <div class="board" aria-live="polite">
+      <div class="stat"><span class="cap">Engineering</span><span class="big" id="b-eng">–<small>/10</small></span></div>
+      <div class="stat"><span class="cap">Production ready</span><span class="big" id="b-prod">–<small>%</small></span></div>
+      <div class="stat"><span class="cap">Interview answers</span><span class="big" id="b-int">–<small>/10</small></span></div>
+      <div class="stat"><span class="cap">Answered</span><span class="big" id="b-ans">0<small>/6</small></span></div>
+    </div>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 1 · The roast</span><h2>Where your project is weak</h2></div>
+      <div class="grid two" id="stage1"></div>
+    </section>
+
+    <section class="stage">
+      <div class="stage-head"><span class="eyebrow">Round 2 · The interview</span><h2>The questions that make people go blank</h2><p>Type your answer the way you'd say it. The interviewer grades it and gives you a stronger version.</p></div>
+      <div class="grid two" id="stage2"></div>
+      <div class="qlist" id="qlist"><div class="empty-q">The interviewer's 6 questions about your project appear here after the roast.</div></div>
+    </section>
+  </section>
+
+  <section data-panel="free" hidden class="wrap" style="gap:18px">
+    <div class="box howto">
+      <h2 style="font-size:24px">Run the same panel free in a normal Claude chat</h2>
+      <ol>
+        <li>Fill your project details on the “Run the panel” tab. The prompts below update with your text.</li>
+        <li>Open claude.ai (free plan is fine) and send Agent 1 and Agent 2 in two separate new chats.</li>
+        <li>Paste both answers into the Agent 3 prompt and send it in a new chat. It runs a live mock interview: answer each question in the chat and it grades you.</li>
+      </ol>
+    </div>
+    <div class="prompt-list" id="prompts"></div>
+  </section>
+
+  <footer class="credit"><span>Made by @fullstackmodiji · comment “Roast” for the full workflow</span><span>Runs on your own Claude account. Your project details aren't stored by this page.</span></footer>
+</div>
+
+<script>
+//@CORE_JS
+</script>
+<script>
+(() => {
+const { $, h } = Core;
+const IDS = ["pname", "what", "stack", "level", "how", "code"];
+const SAMPLE = {
+  pname: "CampusKart",
+  what: "A buy-and-sell marketplace for students of my college: list used books, cycles and electronics, and chat with buyers.",
+  stack: "React (Vite), Node.js + Express, MongoDB Atlas, Socket.io, Cloudinary; frontend on Vercel, backend on Render free tier",
+  level: "a final-year student",
+  how: `- Signup/login with email + password. Passwords hashed with bcrypt. JWT stored in localStorage, the token never expires.
+- Listings have title, price, category and up to 5 images. Images upload straight from the browser to Cloudinary; the Cloudinary API key and secret are in the frontend .env.
+- The home page fetches ALL listings in one API call and filters/sorts them on the frontend.
+- Chat uses Socket.io. Every message is saved in a "messages" collection and stores the sender's full user object.
+- Search uses MongoDB $regex on the title.
+- Admin can delete any listing. The admin check is done on the frontend by hiding the delete button.
+- All routes and DB logic are in one server.js file (~900 lines).
+- No automated tests. I test manually with Postman.
+- The Render free tier sleeps, so the first request takes ~40 seconds.
+- 60 students from my college used it in the first week.`,
+  code: "",
+};
+
+const AGENTS = [
+  { id: "dev", n: 1, seat: "SD", name: "Senior Developer", role: "Code + architecture", wait: "Reading your architecture…",
+    blurb: "10 years at product companies. Finds the weak spots in your code and design, and names the better approach for each." },
+  { id: "cto", n: 2, seat: "CTO", name: "The CTO", role: "Make it a product", wait: "Planning the upgrades…",
+    blurb: "Asks what it takes for 10,000 real users: login, testing, scaling, monitoring, and in what order to ship them." },
+  { id: "int", n: 3, seat: "INT", name: "The Interviewer", role: "Mock interview", wait: "Preparing the questions you'll get…",
+    blurb: "Reads both roasts and asks the 6 questions you'd actually get about this project. Then grades and upgrades your answers." },
+];
+
+const project = () => {
+  const v = (id) => $("#" + id).value.trim();
+  return `=== THE PROJECT ===
+Name: ${v("pname") || "(unnamed)"}
+Built by: ${v("level")}
+What it does: ${v("what")}
+Tech stack: ${v("stack")}
+
+How it works (the student's own description):
+${v("how")}
+${v("code") ? `\nCode / README the student shared:\n${v("code").slice(0, 12000)}\n` : ""}`;
+};
+
+const PROMPT = {
+  dev: () => `You are a senior software engineer with 10+ years at product companies. You are doing a brutal-but-fair review of a student's project, the way you'd review it before they put it on their resume. Judge only what is described (and the code, if given). Where something isn't mentioned, say what you'd assume and why that's a risk.
+
+Look at: architecture and code organisation, the data model and database choice, API design, auth and security (passwords, tokens, secrets, input validation, authorisation), error handling, performance (fetching everything, no pagination, no indexes, no caching), and "tutorial clone" smell.
+
+${project()}
+Reply in exactly this format, with nothing before it:
+SCORE: <how solid the engineering is, 0-10>
+ROAST: <one savage but kind line about the project, max 20 words>
+## Weak spots
+1. **<issue>**: why it breaks in production. **Better:** the concrete approach, pattern or tool to use instead.
+(4 to 6 items, most serious first)
+## Better approaches you could have chosen
+- 2 to 3 bullets: a different design decision and when it's the right call
+## What's actually good
+- 2 bullets
+
+Keep it under 280 words.${Core.langNote("review")}`,
+
+  cto: () => `You are the CTO of a startup deciding whether this student project could become a real product used by 10,000 people. List the upgrades it needs, in the order you'd ship them. Think about: authentication and roles, authorisation on the server, input validation, automated tests, CI/CD, secrets management, logging, monitoring and error tracking, database indexes and backups, pagination, caching, rate limiting, file storage, scaling, cost and documentation.
+
+${project()}
+Reply in exactly this format, with nothing before it:
+READINESS: <production readiness today, 0-100>%
+## Ship first (week 1)
+1. **<upgrade>**: what to do, in one line, naming the tool or library → *the resume line it unlocks*
+(3 items)
+## Ship next
+(3 items, same format)
+## When you hit 10,000 users
+(2 to 3 items, same format)
+## The upgrade that impresses interviewers most
+Two or three sentences.
+
+Keep it under 280 words.${Core.langNote("plan")}`,
+
+  int: (dev, cto) => `You are a senior interviewer at a top Indian product startup. The candidate put this project on their resume. A senior developer and a CTO have already reviewed it (their notes are below). Prepare the 6 toughest questions you would actually ask about THIS project: the ones where candidates usually go blank.
+
+Mix: 2 "why did you choose X over Y" design questions, 2 "what happens when..." scaling or failure questions, 1 security or testing question, and 1 "what was hard / what would you change" question. Every question must mention a specific detail of this project.
+
+${project()}
+=== SENIOR DEVELOPER'S REVIEW ===
+${dev || "(not available)"}
+
+=== CTO'S REVIEW ===
+${cto || "(not available)"}
+
+Reply with only a JSON array of 6 objects, in this shape:
+[{"q": "the question exactly as you'd say it in the interview, in English", "type": "Design choice" | "Scaling" | "Failure" | "Security" | "Testing" | "Reflection", "why": "what you're really testing, one short line", "trap": "the answer that makes candidates fail, one short line"}]${Core.settings.lang === "hi" ? `\nWrite "why" and "trap" in Hinglish (Roman-script Hindi mixed with English). Keep "q" in English.` : ""}`,
+
+  coach: (q, answer) => `You are a senior interviewer at a top Indian product startup. You asked a candidate this question about their project:
+
+Q: ${q.q}
+(What you're testing: ${q.why})
+
+${answer ? `Their answer, word for word:\n"""\n${answer}\n"""` : `The candidate went blank and couldn't answer.`}
+
+${project()}
+Grade the answer like a real interviewer, then coach them.
+Reply in exactly this format, with nothing before it:
+SCORE: <0-10>
+## What worked
+- 1 to 2 bullets${answer ? "" : ` (write "- Nothing yet: you went blank. That's what we're fixing.")`}
+## What I heard as the interviewer
+- 2 to 3 bullets on gaps, red flags or missing depth
+## Say this instead
+A strong first-person answer, 70 to 110 words, in natural spoken English, using only facts from the project details. If it needs a fact that isn't given, write it as [your detail: e.g. which index you added] so the candidate fills it in truthfully.
+## Follow-up I'd ask next
+One question.${Core.langNote("feedback (keep 'Say this instead' in English, since interviews are in English)")}`,
+
+  chatInterview: (dev, cto) => `You are a senior interviewer at a top Indian product startup. The candidate put this project on their resume, and a senior developer and a CTO have already reviewed it (notes below). Run a mock interview with me about THIS project.
+
+1. Prepare the 6 toughest questions you'd really ask: 2 "why X over Y" design questions, 2 "what happens when..." scaling/failure questions, 1 security or testing question, 1 "what was hard / what would you change" question. Each must mention a specific detail of the project.
+2. Ask me ONE question at a time and wait for my answer.
+3. After each answer: give a score out of 10, what worked, what you heard as the interviewer, and a stronger 70-110 word answer I could say instead (only facts from the project; mark anything unknown as [your detail]). Then ask the next question.
+4. If I type "blank", show me a model answer and move on.
+5. After question 6, give my overall interview-readiness score and the 3 things to prepare.
+
+${project()}
+=== SENIOR DEVELOPER'S REVIEW ===
+${dev || "[PASTE AGENT 1'S ANSWER HERE]"}
+
+=== CTO'S REVIEW ===
+${cto || "[PASTE AGENT 2'S ANSWER HERE]"}
+
+Start with question 1.`,
+};
+
+/* ---------------- build ---------------- */
+const cards = {};
+for (const a of AGENTS) { cards[a.id] = Core.agentCard(a); (a.id === "int" ? $("#stage2") : $("#stage1")).append(cards[a.id].el); }
+const out = { dev: "", cto: "" };
+let questions = [];
+const grades = {};
+let running = false;
+const status = Core.timer($("#status"));
+
+function paintBoard() {
+  const g = Object.values(grades);
+  $("#b-int").innerHTML = `${g.length ? (g.reduce((a, b) => a + b, 0) / g.length).toFixed(1) : "–"}<small>/10</small>`;
+  $("#b-ans").innerHTML = `${g.length}<small>/${questions.length || 6}</small>`;
+}
+
+async function roast(id) {
+  const card = cards[id];
+  try {
+    const r = await Core.runAgent(card, PROMPT[id](), ["SCORE", "ROAST", "READINESS"]);
+    out[id] = r.body;
+    if (id === "dev") {
+      const s = Core.num(r.fields.SCORE);
+      $("#b-eng").innerHTML = `${s ?? "–"}<small>/10</small>`;
+      card.setScore(s == null ? "" : `Engineering ${s}/10`);
+      if (r.fields.ROAST) { card.render(`**“${r.fields.ROAST.replace(/^["“]|["”]$/g, "")}”**\n\n${r.body}`); out.dev = `Roast: ${r.fields.ROAST}\n${r.body}`; }
+      card.setStamp(s != null && s >= 7 ? "Solid" : "Roasted", s != null && s >= 7 ? "pass" : "fail");
+    } else {
+      const p = Core.num(r.fields.READINESS);
+      $("#b-prod").innerHTML = `${p ?? "–"}<small>%</small>`;
+      card.setScore(p == null ? "" : `Production ready ${p}%`);
+      card.setStamp(p == null ? "Plan ready" : `${p}% ready`, p != null && p >= 70 ? "pass" : "fail");
+    }
+  } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+}
+
+function renderQuestions() {
+  const list = $("#qlist");
+  list.replaceChildren(...questions.map((q, i) => {
+    const ta = h("textarea", { id: `ans-${i}`, placeholder: "Type your answer the way you'd say it…" });
+    const coach = h("div", { class: "coach md" });
+    const gscore = h("span", { class: "gscore" });
+    const grade = h("button", { class: "btn", type: "button", style: "padding:10px 16px;font-size:15px", text: "Grade my answer" });
+    const blank = h("button", { class: "ghost", type: "button", text: "I'm blank, show me" });
+    const go = async (answer) => {
+      grade.disabled = blank.disabled = true;
+      coach.innerHTML = ""; coach.append(h("p", { class: "hint", text: "The interviewer is listening…" }));
+      try {
+        const { text } = await Core.ask(PROMPT.coach(q, answer), { onText: ({ text }) => { coach.innerHTML = Core.md(Core.parseHead(text, ["SCORE"]).body); } });
+        const r = Core.parseHead(text, ["SCORE"]);
+        coach.innerHTML = Core.md(r.body);
+        const s = Core.num(r.fields.SCORE);
+        if (s != null) { grades[i] = s; gscore.textContent = `${s}/10`; paintBoard(); }
+      } catch (e) { coach.replaceChildren(h("p", { class: "err-note", text: Core.errorCopy(e) })); }
+      finally { grade.disabled = blank.disabled = false; }
+    };
+    grade.onclick = () => { const a = ta.value.trim(); if (!a) { ta.focus(); return; } go(a); };
+    blank.onclick = () => go("");
+    return h("article", { class: "q" },
+      h("div", { class: "qhead" }, h("span", { class: "qn", text: `Q${i + 1}` }), h("span", { class: "qtype", text: String(q.type || "Question") }), gscore),
+      h("p", { class: "qtext", text: String(q.q || "") }),
+      h("div", { class: "meta" }, h("p", {}, h("b", { text: "What they're testing: " }), String(q.why || "")), h("p", {}, h("b", { text: "The trap: " }), String(q.trap || ""))),
+      ta, h("div", { class: "row" }, grade, blank), coach);
+  }));
+}
+
+async function interview() {
+  const card = cards.int;
+  const prompt = PROMPT.int(out.dev, out.cto);
+  card.reset(); card.setPrompt(PROMPT.chatInterview(out.dev, out.cto)); card.setState("thinking");
+  try {
+    const arr = await Core.ask(prompt, { json: true });
+    questions = (Array.isArray(arr) ? arr : []).filter((q) => q && q.q).slice(0, 6);
+    if (!questions.length) throw { code: "invalid_json" };
+    card.render(`Prepared **${questions.length} questions** from the two roasts:\n\n${questions.map((q) => `- *${q.type || "Question"}*: ${q.q}`).join("\n")}\n\nAnswer them below.`);
+    card.setState("done"); card.setStamp(`${questions.length} questions`, "info");
+    renderQuestions(); paintBoard();
+  } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+}
+
+function setRunning(on) { running = on; $("#run").disabled = on; $("#stop").hidden = !on; }
+
+async function run() {
+  if (running) return;
+  if ($("#what").value.trim().length < 15 || $("#how").value.trim().length < 40) { status.stop("Add what your project does and how it works first.", true); return; }
+  setRunning(true);
+  AGENTS.forEach((a) => cards[a.id].reset());
+  out.dev = out.cto = ""; questions = []; for (const k in grades) delete grades[k];
+  $("#qlist").replaceChildren(h("div", { class: "empty-q", text: "The interviewer is reading the roasts…" }));
+  ["b-eng", "b-int"].forEach((id) => ($("#" + id).innerHTML = "–<small>/10</small>")); $("#b-prod").innerHTML = "–<small>%</small>"; paintBoard();
+  try {
+    status.start("Agents 1 + 2 · Senior Developer and CTO are reviewing");
+    await Promise.all([roast("dev"), roast("cto")]);
+    status.label("Agent 3 · The Interviewer is preparing questions");
+    await interview();
+    status.stop(`Done in ${status.elapsed()} s · now answer the questions below`);
+  } catch (e) {
+    Core.stopAll();
+    status.stop(Core.errorCopy(e), e && e.code !== "cancelled");
+    AGENTS.forEach((a) => { const c = cards[a.id]; if (["queued", "thinking", "writing"].includes(c.el.dataset.state)) c.setState("error"); });
+  } finally { setRunning(false); }
+}
+
+/* ---------------- inputs ---------------- */
+const draft = Core.drafts("roast", IDS);
+const loadSample = () => { IDS.forEach((id) => ($("#" + id).value = SAMPLE[id])); markSample(); };
+const markSample = () => { $("#tag").hidden = $("#how").value.trim() !== SAMPLE.how.trim(); };
+if (!draft.load()) loadSample();
+markSample();
+$("#how").addEventListener("input", markSample);
+$("#load-sample").onclick = () => { loadSample(); draft.save(); };
+$("#clear").onclick = () => { IDS.forEach((id) => { if (id !== "level") $("#" + id).value = ""; }); markSample(); draft.save(); };
+$("#run").onclick = run;
+$("#stop").onclick = () => Core.stopAll();
+Core.bindOptions();
+Core.bindTabs();
+document.querySelector('[data-tab="free"]').addEventListener("click", () => {
+  Core.renderPrompts($("#prompts"), [
+    { title: "Agent 1 · Senior Developer", text: PROMPT.dev() },
+    { title: "Agent 2 · The CTO", text: PROMPT.cto() },
+    { title: "Agent 3 · The Interviewer (live mock interview in chat)", text: PROMPT.chatInterview(out.dev, out.cto) },
+  ]);
+});
+Core.checkRuntime($("#banner"));
+})();
+</script>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Agent Panels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column, three panel rows you open every day. */
+:root {
+  --bg: #EEF0F5; --surface: #FFFFFF; --ink: #111526; --ink-2: #4B5169; --line: #D3D7E3;
+  --job: #2A44E0; --roast: #D9480F; --gap: #0B7F7A;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0C0F16; --surface: #151924; --ink: #ECEFF7; --ink-2: #A3AAC2; --line: #2A3044;
+    --job: #8194FF; --roast: #FF8A4C; --gap: #2FD0C6; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.brand { font-family: var(--font-mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-family: var(--font-display); font-size: clamp(34px, 6vw, 52px); line-height: 1.04; margin: 6px 0 10px; letter-spacing: -.01em; text-wrap: balance; }
+.lede { color: var(--ink-2); font-size: 17px; margin: 0; max-width: 62ch; }
+.panels { display: flex; flex-direction: column; gap: 14px; }
+a.panel { display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+a.panel:hover, a.panel:focus-visible { border-color: var(--c); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+.tag { font-family: var(--font-mono); font-weight: 700; font-size: 14px; color: var(--c); border: 2px solid var(--c); border-radius: 10px; display: grid; place-items: center; height: 52px; }
+.panel h2 { font-family: var(--font-display); font-size: 21px; margin: 0; }
+.panel p { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; }
+.go { font-family: var(--font-mono); font-size: 13px; color: var(--c); white-space: nowrap; }
+.note { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; font-size: 15px; }
+.note h3 { font-family: var(--font-display); margin: 0 0 8px; font-size: 18px; }
+.note ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.note a { color: var(--job); }
+footer { color: var(--ink-2); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 480px) { a.panel { grid-template-columns: 52px 1fr; } .go { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Agent panels · runs free with Google Gemini</div>
+    <h1>Claude Agent Panels</h1>
+    <p class="lede">Teams of AI agents that judge your resume, roast your project, or map your skill gaps, each from its own point of view. Open one, paste your details, press Run.</p>
+  </header>
+
+  <nav class="panels" aria-label="Panels">
+    <a class="panel" href="apps/hiring.html" style="--c: var(--job)"><span class="tag">JOB</span>
+      <span><h2>Hiring Panel</h2><p>7 agents try to reject your resume for one job, then a Fixer rewrites it to beat all 7.</p></span><span class="go">Open →</span></a>
+    <a class="panel" href="apps/roast.html" style="--c: var(--roast)"><span class="tag">ROAST</span>
+      <span><h2>Project Roast</h2><p>A senior dev and a CTO review your project, then an interviewer grades your answers.</p></span><span class="go">Open →</span></a>
+    <a class="panel" href="apps/gap.html" style="--c: var(--gap)"><span class="tag">GAP</span>
+      <span><h2>Skill Gap</h2><p>A recruiter and a tech lead compare you with a dream job; a mentor builds the roadmap.</p></span><span class="go">Open →</span></a>
+  </nav>
+
+  <section class="note">
+    <h3>First time on this device</h3>
+    <ol>
+      <li>Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Google account, no card).</li>
+      <li>Open any panel and press <b>Set up free Gemini key</b>, then paste it. All three panels share it on this site.</li>
+      <li>The key stays in this browser only. On a new phone or laptop, paste it once more.</li>
+    </ol>
+  </section>
+
+  <footer>Panels and prompts by @fullstackmodiji. Gemini engine and this hub added for personal use.</footer>
+</div>
+</body>
+</html>

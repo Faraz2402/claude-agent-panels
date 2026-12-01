@@ -1,0 +1,422 @@
+/* Shared engine for the @fullstackmodiji Claude panels.
+   Every agent is one call to Claude through the artifact `sample` capability,
+   which runs on the VIEWER's own Claude account (free plan works). */
+const Core = (() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v == null) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+
+  /* ---------------- Claude ---------------- */
+  let samplePromise, downloadsPromise;
+  const hasRuntime = () => !!(window.claude && typeof window.claude.use === "function");
+  function sampler() {
+    if (!samplePromise) samplePromise = hasRuntime() ? window.claude.use("sample").catch(() => null) : Promise.resolve(null);
+    return samplePromise;
+  }
+  function downloader() {
+    if (!downloadsPromise) downloadsPromise = hasRuntime() ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
+    return downloadsPromise;
+  }
+
+  const settings = { lang: "en", fast: false };
+
+  function langNote(kind = "feedback") {
+    if (settings.lang === "hi") {
+      return `\n\nLANGUAGE: Write your ${kind} in Hinglish: Roman-script Hindi mixed with English, the way Indian engineering students text each other ("Bhai, yeh bullet weak hai kyunki..."). Keep technical terms in English. Keep the headings and the first-line fields EXACTLY in English as specified above.`;
+    }
+    return `\n\nLANGUAGE: Write in simple, direct English that an Indian college student understands on the first read.`;
+  }
+
+  /* ---------------- Google Gemini (free API key; used when the page is NOT on claude.ai) ----------------
+     The key lives only in this browser's localStorage and is sent only to generativelanguage.googleapis.com. */
+  const GEM_KEY = "panel-gemini-key", GEM_MODEL = "panel-gemini-model";
+  const GEM_DEFAULT = "gemini-flash-latest", GEM_FAST = "gemini-flash-lite-latest";
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+    set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
+  };
+  const gemini = { key: () => store.get(GEM_KEY).trim(), model: () => store.get(GEM_MODEL).trim() || GEM_DEFAULT };
+
+  async function geminiAsk(prompt, { onText, json, signal }) {
+    const key = gemini.key();
+    if (!key) throw { code: "no_key" };
+    let model = gemini.model();
+    if (settings.fast && model === GEM_DEFAULT) model = GEM_FAST;
+    const stream = !!onText && !json;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:` +
+      (stream ? "streamGenerateContent?alt=sse" : "generateContent");
+    const body = { contents: [{ role: "user", parts: [{ text: String(prompt) }] }] };
+    if (json) body.generationConfig = { responseMimeType: "application/json" };
+    let res;
+    try {
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body), signal });
+    } catch (e) {
+      throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
+    }
+    if (!res.ok) {
+      let msg = "";
+      try { const j = await res.json(); msg = (j && j.error && j.error.message) || ""; } catch (e) {}
+      if (res.status === 429) throw { code: "rate_limited", reason: "gemini_quota", message: msg };
+      if (res.status === 401 || res.status === 403 || (res.status === 400 && /api.?key/i.test(msg))) throw { code: "bad_key", message: msg };
+      if (res.status === 404) throw { code: "bad_model", message: msg };
+      throw { code: "gemini_error", message: msg || `HTTP ${res.status}` };
+    }
+    const partsText = (o) => ((o && o.candidates && o.candidates[0] && o.candidates[0].content && o.candidates[0].content.parts) || [])
+      .filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const checkBlocked = (o) => { if (o && o.promptFeedback && o.promptFeedback.blockReason) throw { code: "refused" }; };
+    if (!stream) {
+      const o = await res.json();
+      checkBlocked(o);
+      const text = partsText(o);
+      if (!json) return { text, truncated: false };
+      try { return JSON.parse(text.trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "")); }
+      catch (e) { throw { code: "invalid_json" }; }
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", text = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          let o; try { o = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          checkBlocked(o);
+          const delta = partsText(o);
+          if (delta) { text += delta; onText({ text, delta }); }
+        }
+      }
+    } catch (e) {
+      if (e && e.code) throw e;
+      throw { code: e && e.name === "AbortError" ? "cancelled" : "network" };
+    }
+    return { text, truncated: false };
+  }
+
+  const live = new Set();
+  function stopAll() { for (const c of live) c.abort(); live.clear(); }
+
+  /* Claude (on claude.ai) when available, otherwise Google Gemini with the viewer's own free key. */
+  async function ask(prompt, { onText, json = false } = {}) {
+    const s = await sampler();
+    const ctl = new AbortController();
+    live.add(ctl);
+    try {
+      if (!s) return await geminiAsk(prompt, { onText, json, signal: ctl.signal });
+      const opts = { signal: ctl.signal };
+      if (onText) opts.onText = onText;
+      if (settings.fast) opts.modelTier = "quick";
+      return json ? await s.json(prompt, opts) : await s(prompt, opts);
+    } finally { live.delete(ctl); }
+  }
+
+  const FATAL = new Set(["unavailable", "not_granted", "sampling_disabled", "not_declared", "capability_disabled",
+    "capability_removed", "rate_limited", "session_expired", "cancelled", "no_key", "bad_key", "bad_model"]);
+  function errorCopy(e) {
+    const code = e && e.code;
+    switch (code) {
+      case "no_key": return "Add your free Google Gemini key first: press “Set up free Gemini key” above the Run button.";
+      case "bad_key": return "Google rejected that Gemini key. Press “Change key” and paste the key again from aistudio.google.com/apikey.";
+      case "bad_model": return "That Gemini model name wasn't found. Press “Change key” and clear the model box to use the default.";
+      case "gemini_error": return `Gemini returned an error: ${e.message || "unknown"}. Press Run again.`;
+      case "unavailable": return "Open this page on claude.ai while signed in. The agents run on your own Claude account (the free plan works).";
+      case "not_granted": return "This page wasn't allowed to use Claude. Reload the page and press Allow when Claude asks.";
+      case "sampling_disabled": return "Claude isn't available on this account.";
+      case "rate_limited": return e.reason === "gemini_quota"
+        ? "You've hit Gemini's free limit for now. Wait a minute and press Run again; if it still fails, the daily free quota is used up until tomorrow."
+        : e.reason === "usage_limit"
+        ? "You've reached your Claude usage limit for now. It resets after a few hours; try again then."
+        : "Too many requests at once. Wait a minute, then press Run again.";
+      case "session_expired": return "Your Claude session expired. Sign in again and reload this page.";
+      case "refused": return "Claude declined this input. Check the text you pasted and try again.";
+      case "cancelled": return "Stopped.";
+      case "invalid_json": return "The answer came back in the wrong shape. Press the button again.";
+      case "prompt_too_large": return "That's too much text. Paste a shorter version.";
+      default: return "The connection dropped. Press Run again.";
+    }
+  }
+
+  /* ---------------- tiny markdown (escapes first, so model text is never markup) ---------------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>");
+  function md(src) {
+    const lines = esc(src || "").split("\n");
+    let out = "", list = null, para = [], table = [], fence = null;
+    const flushPara = () => { if (para.length) { out += `<p>${inline(para.join(" "))}</p>`; para = []; } };
+    const flushList = () => { if (list) { out += `<${list.t}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.t}>`; list = null; } };
+    const flushTable = () => {
+      if (!table.length) return;
+      const rows = table.filter((r) => !/^\s*\|?[\s|:-]+\|?\s*$/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+      if (rows.length) {
+        const [head, ...body] = rows;
+        out += `<div class="tbl"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      }
+      table = [];
+    };
+    const flushAll = () => { flushPara(); flushList(); flushTable(); };
+    for (const line of lines) {
+      if (fence !== null) {
+        if (/^\s*```/.test(line)) { out += `<pre>${fence.join("\n")}</pre>`; fence = null; } else fence.push(line);
+        continue;
+      }
+      if (/^\s*```/.test(line)) { flushAll(); fence = []; continue; }
+      if (/^\s*\|.*\|\s*$/.test(line)) { flushPara(); flushList(); table.push(line); continue; }
+      flushTable();
+      let m;
+      if ((m = line.match(/^\s*(#{1,4})\s+(.*)$/))) { flushAll(); out += m[1].length >= 3 ? `<h4>${inline(m[2])}</h4>` : `<h3>${inline(m[2])}</h3>`; continue; }
+      if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { flushPara(); if (!list || list.t !== "ul") { flushList(); list = { t: "ul", items: [] }; } list.items.push(m[1]); continue; }
+      if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushPara(); if (!list || list.t !== "ol") { flushList(); list = { t: "ol", items: [] }; } list.items.push(m[1]); continue; }
+      if (!line.trim()) { flushAll(); continue; }
+      if (list && /^\s{2,}\S/.test(line)) { list.items[list.items.length - 1] += " " + line.trim(); continue; }
+      flushList(); para.push(line.trim());
+    }
+    if (fence !== null) out += `<pre>${fence.join("\n")}</pre>`;
+    flushAll();
+    return out;
+  }
+
+  /* Pull "KEY: value" header lines (VERDICT, SCORE...) out of an answer. */
+  function parseHead(text, keys) {
+    const fields = {}; const keep = [];
+    for (const line of String(text || "").split("\n")) {
+      const m = line.match(/^\s*[*_#>\s]*([A-Za-z][A-Za-z ]{1,24}?)[*_\s]*:\s*[*_\s]*(.+?)[*_\s]*$/);
+      if (m) {
+        const k = m[1].trim().toUpperCase();
+        if (keys.includes(k) && !(k in fields)) { fields[k] = m[2].trim(); continue; }
+      }
+      keep.push(line);
+    }
+    return { fields, body: keep.join("\n").replace(/^\s+/, "") };
+  }
+  const num = (s) => { const m = String(s ?? "").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+
+  /* ---------------- concurrency pool ---------------- */
+  function pool(n) {
+    let active = 0; const q = [];
+    const next = () => {
+      if (active >= n || !q.length) return;
+      active++;
+      const { fn, res, rej } = q.shift();
+      Promise.resolve().then(fn).then(res, rej).finally(() => { active--; next(); });
+    };
+    return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+  }
+
+  /* ---------------- files ---------------- */
+  const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  const PDFW = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const MAMMOTH = "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js";
+  const loaded = {};
+  function loadScript(src) {
+    if (!loaded[src]) loaded[src] = new Promise((res, rej) => {
+      const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load the file reader."));
+      document.head.append(s);
+    });
+    return loaded[src];
+  }
+  const tidy = (t) => t.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+  async function readFile(file) {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".pdf")) {
+      if (!window.pdfjsLib) await loadScript(PDFJS);
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFW;
+      const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pages = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const tc = await (await doc.getPage(i)).getTextContent();
+        let s = "";
+        for (const it of tc.items) s += it.str + (it.hasEOL ? "\n" : " ");
+        pages.push(s);
+      }
+      return tidy(pages.join("\n"));
+    }
+    if (name.endsWith(".docx")) {
+      if (!window.mammoth) await loadScript(MAMMOTH);
+      const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return tidy(r.value);
+    }
+    if (/\.(txt|md|text)$/.test(name) || file.type.startsWith("text/")) return tidy(await file.text());
+    throw new Error("Use a PDF, DOCX or TXT file, or paste the text.");
+  }
+  /* Wire a drop zone + file button to a textarea. */
+  function fileInto(zone, textarea, onDone) {
+    const input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", hidden: true });
+    const btn = h("button", { class: "ghost small", type: "button", text: "Upload PDF / DOCX" });
+    const note = h("span", { text: "or drop the file here, or paste the text below" });
+    zone.append(btn, note, input);
+    btn.onclick = () => input.click();
+    const take = async (file) => {
+      if (!file) return;
+      note.textContent = `Reading ${file.name}…`;
+      try { textarea.value = await readFile(file); note.textContent = `Loaded ${file.name}`; onDone && onDone(); }
+      catch (e) { note.textContent = e.message || "Couldn't read that file. Paste the text instead."; }
+    };
+    input.onchange = () => take(input.files[0]);
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("over"); take(e.dataTransfer.files[0]); });
+  }
+
+  /* ---------------- copy + save ---------------- */
+  function flash(btn, txt) { if (!btn) return; const old = btn.textContent; btn.textContent = txt; setTimeout(() => (btn.textContent = old), 1400); }
+  function copy(text, btn) {
+    let p;
+    try { p = navigator.clipboard.writeText(text); } catch (e) { p = Promise.reject(e); }
+    p.then(() => flash(btn, "Copied"), () => showText(text));
+  }
+  function showText(text) {
+    const ta = h("textarea", { readonly: true }); ta.value = text;
+    const close = h("button", { class: "ghost", type: "button", text: "Close" });
+    const ov = h("div", { class: "overlay" }, h("div", { class: "sheet" }, h("b", { text: "Select all and copy" }), ta, h("div", { class: "row" }, close)));
+    close.onclick = () => ov.remove();
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
+    document.body.append(ov); ta.focus(); ta.select();
+  }
+  async function saveText(filename, text, btn) {
+    const d = await downloader();
+    if (!d) { copy(text, btn); return; }
+    try { await d.save({ filename, data: text }); } catch (e) { if (e && e.code !== "declined") copy(text, btn); }
+  }
+
+  /* ---------------- agent card ---------------- */
+  const LABELS = { idle: "Waiting", queued: "In queue", thinking: "Thinking…", writing: "Writing…", done: "Done", error: "Stopped" };
+  function agentCard({ n, seat, name, role, blurb, wait }) {
+    const pill = h("span", { class: "pill", text: LABELS.idle });
+    const out = h("div", { class: "out md", "data-wait": wait || "Reading…" });
+    const stamp = h("div", { class: "stamp", "aria-hidden": "true" });
+    const score = h("span", { class: "score" });
+    const copyBtn = h("button", { class: "ghost small", type: "button", text: "Copy this agent's prompt" });
+    const el = h("article", { class: "agent", "data-state": "idle" },
+      h("header", { class: "agent-head" }, h("div", { class: "seat", text: seat }),
+        h("div", { class: "who" }, h("div", { class: "eyebrow", text: `Agent ${n} · ${role}` }), h("h3", { text: name })), pill, stamp),
+      h("p", { class: "blurb", text: blurb }), out, h("footer", { class: "agent-foot" }, score, copyBtn));
+    let prompt = "";
+    copyBtn.onclick = () => (prompt ? copy(prompt, copyBtn) : flash(copyBtn, "Run the panel first"));
+    const card = {
+      el, out,
+      setState(s) { el.dataset.state = s; pill.textContent = LABELS[s] || s; },
+      setPrompt(p) { prompt = p; },
+      getPrompt() { return prompt; },
+      render(t) { out.innerHTML = md(t); },
+      setScore(t) { score.textContent = t; },
+      setStamp(word, tone) { stamp.textContent = word; stamp.dataset.tone = tone; el.classList.remove("stamped"); void el.offsetWidth; el.classList.add("stamped"); },
+      reset() { out.innerHTML = ""; stamp.textContent = ""; el.classList.remove("stamped"); score.textContent = ""; card.setState("idle"); },
+      fail(e) { card.setState("error"); out.append(h("p", { class: "err-note", text: errorCopy(e) })); },
+    };
+    return card;
+  }
+
+  /* Run one agent into its card. Resolves {text, fields, body}. */
+  async function runAgent(card, prompt, keys = []) {
+    card.reset(); card.setPrompt(prompt); card.setState("thinking");
+    const { text } = await ask(prompt, {
+      onText: ({ text }) => { card.setState("writing"); card.render(parseHead(text, keys).body); },
+    });
+    const parsed = parseHead(text, keys);
+    card.render(parsed.body); card.setState("done");
+    return { text, ...parsed };
+  }
+
+  /* ---------------- page helpers ---------------- */
+  function timer(el) {
+    let t0 = 0, id = 0, label = "";
+    const paint = () => { const s = Math.floor((Date.now() - t0) / 1000); el.textContent = `${label} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    return {
+      start(l) { label = l; t0 = Date.now(); clearInterval(id); id = setInterval(paint, 500); paint(); el.classList.remove("err"); },
+      label(l) { label = l; paint(); },
+      stop(final, isErr) { clearInterval(id); if (final != null) el.textContent = final; el.classList.toggle("err", !!isErr); },
+      elapsed() { return Math.round((Date.now() - t0) / 1000); },
+    };
+  }
+  function drafts(key, ids) {
+    const k = "panel-draft-" + key;
+    const save = () => { try { const o = {}; ids.forEach((id) => (o[id] = $("#" + id).value)); localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} };
+    const load = () => { try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (!o) return false; ids.forEach((id) => { if (o[id] != null) $("#" + id).value = o[id]; }); return true; } catch (e) { return false; } };
+    let tid = 0;
+    ids.forEach((id) => $("#" + id).addEventListener("input", () => { clearTimeout(tid); tid = setTimeout(save, 400); }));
+    return { load, save, clear() { try { localStorage.removeItem(k); } catch (e) {} } };
+  }
+  function bindOptions() {
+    const lang = $("#opt-lang"), fast = $("#opt-fast");
+    if (lang) lang.onchange = () => (settings.lang = lang.value);
+    if (fast) fast.onchange = () => (settings.fast = fast.checked);
+  }
+  function bindTabs() {
+    $$(".tab").forEach((t) => (t.onclick = () => {
+      $$(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+      $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== t.dataset.tab));
+    }));
+  }
+  /* Engine chip + Gemini key sheet, added to the options row of every panel. */
+  function engineSheet(onDone) {
+    const key = h("input", { type: "password", id: "gem-key", autocomplete: "off", spellcheck: "false", placeholder: "Paste your Gemini API key" });
+    key.value = gemini.key();
+    const model = h("input", { type: "text", id: "gem-model", spellcheck: "false", placeholder: GEM_DEFAULT });
+    model.value = store.get(GEM_MODEL);
+    const save = h("button", { class: "btn", type: "button", text: "Save key", style: "padding:10px 16px;font-size:15px" });
+    const remove = h("button", { class: "ghost", type: "button", text: "Remove key" });
+    const cancel = h("button", { class: "ghost", type: "button", text: "Cancel" });
+    const link = h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener", text: "aistudio.google.com/apikey" });
+    const steps = h("ol", { class: "steps" },
+      h("li", {}, "Open ", link, " and sign in with your Google account."),
+      h("li", { text: "Press “Create API key” and copy it. The free tier needs no card." }),
+      h("li", { text: "Paste it below. It's saved only in this browser and sent only to Google's Gemini API." }));
+    const ov = h("div", { class: "overlay" }, h("div", { class: "sheet" },
+      h("b", { text: "Run the agents free with Google Gemini" }), steps,
+      h("label", { for: "gem-key", text: "Gemini API key" }), key,
+      h("label", { for: "gem-model", text: "Model (optional; leave empty for the newest free Flash model)" }), model,
+      h("div", { class: "row" }, save, remove, cancel)));
+    const close = () => { ov.remove(); onDone(); };
+    save.onclick = () => { store.set(GEM_KEY, key.value.trim()); store.set(GEM_MODEL, model.value.trim()); close(); };
+    remove.onclick = () => { store.set(GEM_KEY, ""); store.set(GEM_MODEL, ""); close(); };
+    cancel.onclick = close;
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+    document.body.append(ov); key.focus();
+  }
+  function checkRuntime(banner) {
+    const opts = $(".options");
+    const chip = h("span", { class: "engine", id: "engine" });
+    const btn = h("button", { class: "ghost small", type: "button", id: "engine-btn" });
+    if (opts) opts.prepend(h("span", { class: "engine-wrap" }, chip, btn));
+    let onClaude = false;
+    const paint = () => {
+      const hasKey = !!gemini.key();
+      if (onClaude) { chip.textContent = "AI engine: Claude (your claude.ai account)"; chip.dataset.ok = "1"; btn.hidden = true; banner.hidden = true; return; }
+      chip.textContent = hasKey ? `AI engine: Google Gemini (${gemini.model()})` : "AI engine: Gemini key needed";
+      chip.dataset.ok = hasKey ? "1" : "";
+      btn.hidden = false; btn.textContent = hasKey ? "Change key" : "Set up free Gemini key";
+      banner.hidden = hasKey;
+    };
+    btn.onclick = () => engineSheet(paint);
+    paint();
+    if (hasRuntime()) sampler().then((s) => { onClaude = !!s; paint(); });
+  }
+  function renderPrompts(listEl, items) {
+    listEl.replaceChildren(...items.map(({ title, text }) => {
+      const pre = h("pre", { text });
+      const b = h("button", { class: "ghost small", type: "button", text: "Copy prompt" });
+      b.onclick = () => copy(text, b);
+      return h("div", { class: "prompt-item" }, h("div", { class: "field-head" }, h("b", { text: title }), b), pre);
+    }));
+  }
+
+  return { $, $$, h, settings, langNote, ask, stopAll, FATAL, errorCopy, md, esc, parseHead, num, pool, fileInto, copy, saveText,
+    agentCard, runAgent, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
+})();

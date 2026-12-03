@@ -61,7 +61,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- input card ---------- */
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 18px; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .field-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 label, .label { font-weight: 650; font-size: 15px; }

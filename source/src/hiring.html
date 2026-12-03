@@ -417,21 +417,24 @@ async function fix(resume) {
   const card = cards.fix;
   const prompt = fixerPrompt(resume, reportsText(1));
   card.reset(); card.setPrompt(prompt); card.setState("thinking");
+  const box = $("#fixed");
+  const live = Core.smooth((t) => {
+    card.setState("writing");
+    const [notes, cv] = splitFix(t);
+    card.render(notes);
+    if (cv != null) Core.typeInto(box, cv.trimEnd());
+  });
+  box.spellcheck = false; // red spelling underlines flicker while text is being added
   try {
-    const { text } = await Core.ask(prompt, {
-      onText: ({ text }) => {
-        card.setState("writing");
-        const [notes, cv] = splitFix(text);
-        card.render(notes);
-        if (cv != null) $("#fixed").value = cv.trimEnd();
-      },
-    });
+    let text;
+    try { ({ text } = await Core.ask(prompt, { onText: live.push })); } finally { live.end(); }
     const [notes, cv] = splitFix(text);
     card.render(notes); card.setState("done");
-    if (cv != null) $("#fixed").value = cv.trim();
+    if (cv != null) Core.typeInto(box, cv.trim());
     card.setStamp("Fixed", "info");
     $("#retest").disabled = !$("#fixed").value.trim();
   } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+  finally { box.spellcheck = true; }
 }
 
 function setRunning(on) {

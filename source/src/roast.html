@@ -299,9 +299,11 @@ function renderQuestions() {
       grade.disabled = blank.disabled = true;
       coach.innerHTML = ""; coach.append(h("p", { class: "hint", text: "The interviewer is listening…" }));
       try {
-        const { text } = await Core.ask(PROMPT.coach(q, answer), { onText: ({ text }) => { coach.innerHTML = Core.md(Core.parseHead(text, ["SCORE"]).body); } });
+        const live = Core.smooth((t) => Core.paint(coach, Core.md(Core.parseHead(t, ["SCORE"]).body)));
+        let text;
+        try { ({ text } = await Core.ask(PROMPT.coach(q, answer), { onText: live.push })); } finally { live.end(); }
         const r = Core.parseHead(text, ["SCORE"]);
-        coach.innerHTML = Core.md(r.body);
+        Core.paint(coach, Core.md(r.body));
         const s = Core.num(r.fields.SCORE);
         if (s != null) { grades[i] = s; gscore.textContent = `${s}/10`; paintBoard(); }
       } catch (e) { coach.replaceChildren(h("p", { class: "err-note", text: Core.errorCopy(e) })); }

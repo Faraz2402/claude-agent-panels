@@ -755,6 +755,55 @@ const Core = (() => {
     return window.pdfjsLib;
   }
 
+  /* ---------------- smooth live writing ----------------
+     Answers arrive in uneven bursts. Redrawing the whole answer on every burst makes the words flash, so:
+     smooth() reveals the text evenly, at most once per screen frame, and paint() changes only what is new. */
+  function sync(a, b) {
+    const next = [...b.childNodes];
+    next.forEach((n, i) => {
+      const o = a.childNodes[i];
+      if (!o) a.append(n);
+      else if (o.nodeName !== n.nodeName || (o.className || "") !== (n.className || "")) a.replaceChild(n, o);
+      else if (o.nodeType === 3) {
+        if (o.data === n.data) return;
+        if (n.data.startsWith(o.data)) o.appendData(n.data.slice(o.data.length)); else o.data = n.data;
+      } else if (!o.isEqualNode(n)) sync(o, n);
+    });
+    while (a.childNodes.length > next.length) a.lastChild.remove();
+  }
+  function paint(el, html) { const t = document.createElement("template"); t.innerHTML = html; sync(el, t.content); }
+  /* Half-written markdown at the end of a live answer: close open bold, hide a marker that has no words yet. */
+  function settle(text) {
+    let t = text.replace(/\n[ \t]*(#{1,4}|[-*•]|\d+[.)]?|=+[A-Z=]*)[ \t]*$/, "").replace(/(\*+|`)$/, "");
+    const last = t.slice(t.lastIndexOf("\n") + 1);
+    if ((last.split("**").length - 1) % 2) t += "**";
+    return t;
+  }
+  function smooth(apply) {
+    let target = "", shown = 0, frame = 0;
+    const step = () => {
+      frame = 0;
+      shown = Math.min(target.length, shown + Math.max(2, Math.ceil((target.length - shown) / 12)));
+      apply(settle(target.slice(0, shown)));
+      if (shown < target.length) frame = requestAnimationFrame(step);
+    };
+    return {
+      push({ text }) { target = text; if (!frame) frame = requestAnimationFrame(step); },
+      /* Stop animating and show everything received so far. */
+      end() { cancelAnimationFrame(frame); frame = 0; if (target && shown < target.length) { shown = target.length; apply(target); } target = ""; },
+    };
+  }
+  /* Add live text to a textarea without rewriting it: only the new part is inserted, and it follows the writing
+     unless the viewer has scrolled up. */
+  function typeInto(ta, text) {
+    const old = ta.value;
+    if (text === old) return;
+    const atEnd = ta.scrollHeight - ta.scrollTop - ta.clientHeight < 40;
+    if (text.startsWith(old)) ta.setRangeText(text.slice(old.length), old.length, old.length, "preserve");
+    else ta.value = text;
+    if (atEnd) ta.scrollTop = ta.scrollHeight;
+  }
+
   /* ---------------- agent card ---------------- */
   const LABELS = { idle: "Waiting", queued: "In queue", thinking: "Thinking…", writing: "Writing…", done: "Done", error: "Stopped" };
   function agentCard({ n, seat, name, role, blurb, wait }) {
@@ -771,10 +820,10 @@ const Core = (() => {
     copyBtn.onclick = () => (prompt ? copy(prompt, copyBtn) : flash(copyBtn, "Run the panel first"));
     const card = {
       el, out,
-      setState(s) { el.dataset.state = s; pill.textContent = LABELS[s] || s; },
+      setState(s) { if (el.dataset.state === s && pill.textContent === (LABELS[s] || s)) return; el.dataset.state = s; pill.textContent = LABELS[s] || s; },
       setPrompt(p) { prompt = p; },
       getPrompt() { return prompt; },
-      render(t) { out.innerHTML = md(t); },
+      render(t) { paint(out, md(t)); },
       setScore(t) { score.textContent = t; },
       setStamp(word, tone) { stamp.textContent = word; stamp.dataset.tone = tone; el.classList.remove("stamped"); void el.offsetWidth; el.classList.add("stamped"); },
       reset() { out.innerHTML = ""; stamp.textContent = ""; el.classList.remove("stamped"); score.textContent = ""; card.setState("idle"); },
@@ -786,9 +835,9 @@ const Core = (() => {
   /* Run one agent into its card. Resolves {text, fields, body}. */
   async function runAgent(card, prompt, keys = []) {
     card.reset(); card.setPrompt(prompt); card.setState("thinking");
-    const { text } = await ask(prompt, {
-      onText: ({ text }) => { card.setState("writing"); card.render(parseHead(text, keys).body); },
-    });
+    const live = smooth((t) => { card.setState("writing"); card.render(parseHead(t, keys).body); });
+    let text;
+    try { ({ text } = await ask(prompt, { onText: live.push })); } finally { live.end(); }
     const parsed = parseHead(text, keys);
     card.render(parsed.body); card.setState("done");
     return { text, ...parsed };
@@ -924,7 +973,7 @@ const Core = (() => {
   }
 
   return { $, $$, h, settings, langNote, ask, stopAll, FATAL, errorCopy, md, esc, parseHead, num, pool, fileInto, copy, saveText,
-    saveFile, loadScript, pdfjs, hasRuntime, agentCard, runAgent, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
+    saveFile, loadScript, pdfjs, hasRuntime, agentCard, runAgent, smooth, paint, typeInto, timer, drafts, bindOptions, bindTabs, checkRuntime, renderPrompts };
 })();
 
 </script>
@@ -1574,21 +1623,24 @@ async function fix(resume) {
   const card = cards.fix;
   const prompt = fixerPrompt(resume, reportsText(1));
   card.reset(); card.setPrompt(prompt); card.setState("thinking");
+  const box = $("#fixed");
+  const live = Core.smooth((t) => {
+    card.setState("writing");
+    const [notes, cv] = splitFix(t);
+    card.render(notes);
+    if (cv != null) Core.typeInto(box, cv.trimEnd());
+  });
+  box.spellcheck = false; // red spelling underlines flicker while text is being added
   try {
-    const { text } = await Core.ask(prompt, {
-      onText: ({ text }) => {
-        card.setState("writing");
-        const [notes, cv] = splitFix(text);
-        card.render(notes);
-        if (cv != null) $("#fixed").value = cv.trimEnd();
-      },
-    });
+    let text;
+    try { ({ text } = await Core.ask(prompt, { onText: live.push })); } finally { live.end(); }
     const [notes, cv] = splitFix(text);
     card.render(notes); card.setState("done");
-    if (cv != null) $("#fixed").value = cv.trim();
+    if (cv != null) Core.typeInto(box, cv.trim());
     card.setStamp("Fixed", "info");
     $("#retest").disabled = !$("#fixed").value.trim();
   } catch (e) { card.fail(e); if (Core.FATAL.has(e && e.code)) throw e; }
+  finally { box.spellcheck = true; }
 }
 
 function setRunning(on) {
